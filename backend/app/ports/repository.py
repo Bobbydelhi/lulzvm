@@ -1,24 +1,41 @@
+"""Repository port interfaces for VMs and LXC containers."""
+
 from abc import ABC, abstractmethod
-from typing import List, Optional
-from app.domain.models import VirtualMachine
+
+from app.domain.models import LXCContainer, VirtualMachine
+
 
 class IVMRepository(ABC):
     @abstractmethod
-    def get_by_id(self, vmid: int) -> Optional[VirtualMachine]:
+    def get_by_id(self, vmid: int) -> VirtualMachine | None:
         """Retrieves a VM by its ID."""
-        pass
 
     @abstractmethod
-    def get_all(self) -> List[VirtualMachine]:
+    def get_all(self) -> list[VirtualMachine]:
         """Retrieves all VMs."""
-        pass
 
     @abstractmethod
     def save(self, vm: VirtualMachine) -> None:
         """Saves or updates a VM."""
-        pass
 
     @abstractmethod
     def delete(self, vmid: int) -> None:
         """Deletes a VM configuration."""
-        pass
+
+
+class IContainerRepository(ABC):
+    @abstractmethod
+    def get_by_id(self, ctid: int) -> LXCContainer | None:
+        """Retrieves an LXC container by its ID."""
+
+    @abstractmethod
+    def get_all(self) -> list[LXCContainer]:
+        """Retrieves all LXC containers."""
+
+    @abstractmethod
+    def save(self, container: LXCContainer) -> None:
+        """Saves or updates an LXC container."""
+
+    @abstractmethod
+    def delete(self, ctid: int) -> None:
+        """Deletes an LXC container configuration."""

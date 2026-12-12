@@ -1,568 +1,1686 @@
-// Sistema de diagnóstico global (para no perder nada en producción)
-window.onerror = function(msg, url, line, col, error) {
-    console.error("Global Error: ", msg, error);
-    showToast(`Error crítico: ${msg}`, 'error');
+// @ts-check
+
+import {
+  NOVNC_MODULE_URL,
+  clearApiToken,
+  getApiToken,
+  hasApiToken,
+  setApiToken,
+  validateBridgePayload,
+  validateContainerCreatePayload,
+  validateISOFile,
+  validateVMCreatePayload,
+  validateVMUpdatePayload,
+} from './js/dom-guard.js';
+import { ApiError, apiRequest, setUnauthorizedHandler, uploadISOFile } from './js/api-client.js';
+import { applyTranslations, setLang, t } from './js/i18n.js';
+import { appState, setButtonLoading } from './js/state.js';
+import {
+  populateBridgePortsSelect,
+  populateBridgeSelect,
+  populateISOSelect,
+  renderBridgesTable,
+  renderConsoleStatus,
+  renderContainersList,
+  renderISOList,
+  renderInterfacesTable,
+  renderNodeStats,
+  renderStoragePools,
+  renderSummaryStrip,
+  renderVMTable,
+  showToast,
+} from './js/components.js';
+
+/**
+ * @typedef {'nano' | 'standard' | 'compute'} VMPresetName
+ */
+
+/** @type {Record<VMPresetName, { memory_mb: number, cores: number, disk_gb: number }>} */
+const VM_PRESETS = {
+  nano: { memory_mb: 512, cores: 1, disk_gb: 8 },
+  standard: { memory_mb: 2048, cores: 2, disk_gb: 20 },
+  compute: { memory_mb: 4096, cores: 4, disk_gb: 40 },
 };
 
-console.log("lulzVM UI: Inicializando...");
+/** @type {((accepted: boolean) => void) | null} */
+let pendingConfirmResolve = null;
 
-// --- i18n Language System ---
+/** @type {boolean} */
+let authPromptOpen = false;
 
-const LANGS = {
-  en: {
-    dashboard: 'Dashboard', vms: 'Virtual Machines', containers: 'Containers',
-    storage: 'Storage', network: 'Network',
-    node_overview: 'Node Overview', create_vm: '+ Create VM',
-    storage_pools: 'Storage Pools', upload_iso: 'Upload ISO',
-    available_isos: 'Available ISOs', net_config: 'Network Configuration',
-    apply_changes: 'Apply Changes', phys_ifaces: 'Physical Interfaces',
-    linux_bridges: 'Linux Bridges', create_bridge: '+ Create Bridge',
-    create_vm_title: 'Create Virtual Machine', edit_vm_title: 'Edit Virtual Machine',
-    upload_iso_title: 'Upload ISO File', create_bridge_title: 'Create Linux Bridge',
-    cancel: 'Cancel', create: 'Create', save: 'Save Changes', upload: 'Upload', close: 'Close',
-    vm_id: 'VM ID', name: 'Name', memory: 'Memory (MB)', cores: 'CPU Cores',
-    disk: 'Disk (GB)', iso_opt: 'ISO (optional)', boot_on_start: 'Boot on Start',
-    bridge_name: 'Name', bridge_addr: 'CIDR Address (optional)',
-    bridge_port: 'Bridge Port (Physical Interface)',
-    iso_select: 'Select .iso file',
-    status_running: 'running', status_stopped: 'stopped',
-    action_start: 'Start', action_stop: 'Stop', action_reset: 'Reset',
-    action_console: 'Console', action_edit: 'Edit', action_delete: 'Delete',
-    confirm_delete: 'Delete VM', confirm_delete_msg: 'This will permanently delete VM',
-    loading: 'Loading...', no_vms: 'No virtual machines. Create one to get started.',
-    no_isos: 'No ISOs available.', no_bridges: 'No bridges configured.',
-    iface_name: 'Name', iface_status: 'Status', iface_ip: 'IP',
-    bridge_tbl_name: 'Name', bridge_tbl_addr: 'Address', bridge_tbl_ports: 'Ports',
-    upload_failed: 'Upload failed. Check file size or permissions.',
-    bridge_saved: 'Bridge saved. Remember to Apply Changes.',
-    net_applied: 'Network configuration applied successfully.',
-    err_loading_net: 'Error loading network:',
-    err_loading_ifaces: 'Error loading interfaces.',
-    vnc_loading: 'Starting VNC session...',
-    community_msg: 'lulzVM is open source — feel free to contribute, modify and improve it. Together we build something powerful.',
-    community_link: 'Contribute on GitHub',
-  },
-  es: {
-    dashboard: 'Panel', vms: 'Máquinas Virtuales', containers: 'Contenedores',
-    storage: 'Almacenamiento', network: 'Red',
-    node_overview: 'Resumen del Nodo', create_vm: '+ Crear VM',
-    storage_pools: 'Pools de Almacenamiento', upload_iso: 'Subir ISO',
-    available_isos: 'ISOs Disponibles', net_config: 'Configuración de Red',
-    apply_changes: 'Aplicar Cambios', phys_ifaces: 'Interfaces Físicas',
-    linux_bridges: 'Linux Bridges', create_bridge: '+ Crear Bridge',
-    create_vm_title: 'Crear Máquina Virtual', edit_vm_title: 'Editar Máquina Virtual',
-    upload_iso_title: 'Subir archivo ISO', create_bridge_title: 'Crear Linux Bridge',
-    cancel: 'Cancelar', create: 'Crear', save: 'Guardar Cambios', upload: 'Subir', close: 'Cerrar',
-    vm_id: 'ID de VM', name: 'Nombre', memory: 'Memoria (MB)', cores: 'Núcleos CPU',
-    disk: 'Disco (GB)', iso_opt: 'ISO (opcional)', boot_on_start: 'Iniciar con el sistema',
-    bridge_name: 'Nombre', bridge_addr: 'Dirección CIDR (opcional)',
-    bridge_port: 'Puerto del Bridge (Interfaz Física)',
-    iso_select: 'Seleccionar archivo .iso',
-    status_running: 'corriendo', status_stopped: 'detenida',
-    action_start: 'Iniciar', action_stop: 'Detener', action_reset: 'Reiniciar',
-    action_console: 'Consola', action_edit: 'Editar', action_delete: 'Borrar',
-    confirm_delete: 'Borrar VM', confirm_delete_msg: 'Esto eliminará permanentemente la VM',
-    loading: 'Cargando...', no_vms: 'Sin máquinas virtuales. Crea una para empezar.',
-    no_isos: 'No hay ISOs disponibles.', no_bridges: 'No hay bridges configurados.',
-    iface_name: 'Nombre', iface_status: 'Estado', iface_ip: 'IP',
-    bridge_tbl_name: 'Nombre', bridge_tbl_addr: 'Dirección', bridge_tbl_ports: 'Puertos',
-    upload_failed: 'Subida fallida. Verifica el tamaño o permisos.',
-    bridge_saved: 'Bridge guardado. Recuerda Aplicar Cambios.',
-    net_applied: 'Configuración de red aplicada exitosamente.',
-    err_loading_net: 'Error cargando red:',
-    err_loading_ifaces: 'Error cargando interfaces.',
-    vnc_loading: 'Iniciando sesión VNC...',
-    community_msg: 'lulzVM es open source — siéntete libre de contribuir, modificar y mejorar. Juntos construimos algo poderoso.',
-    community_link: 'Contribuir en GitHub',
+/**
+ * Extract an error message safely from an unknown thrown value.
+ * @param {unknown} err
+ * @returns {string}
+ */
+function getErrorMessage(err) {
+  if (err instanceof Error && err.message) return err.message;
+  if (typeof err === 'string' && err) return err;
+  return t('error_generic');
+}
+
+/**
+ * Check whether an error came from request cancellation.
+ * @param {unknown} err
+ * @returns {boolean}
+ */
+function isAbortError(err) {
+  return Boolean(err && typeof err === 'object' && /** @type {{ name?: string }} */ (err).name === 'AbortError');
+}
+
+/**
+ * Format file size in MiB/GiB for ISO dropzone preview.
+ * @param {number} bytes
+ * @returns {string}
+ */
+function formatFileSize(bytes) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(2)} GiB`;
+  if (bytes >= 1024 ** 2) return `${(bytes / 1024 ** 2).toFixed(1)} MiB`;
+  if (bytes >= 1024) return `${(bytes / 1024).toFixed(1)} KiB`;
+  return `${bytes} B`;
+}
+
+/**
+ * Open a modal by ID using `.is-hidden` class toggling.
+ * @param {string} modalId
+ * @returns {void}
+ */
+function openModal(modalId) {
+  const modal = document.getElementById(modalId);
+  if (!modal) return;
+  modal.classList.remove('is-hidden');
+}
+
+/**
+ * Close a modal by ID; tears down VNC or confirmation promise if applicable.
+ * @param {string} modalId
+ * @returns {void}
+ */
+function closeModal(modalId) {
+  const modal = document.getElementById(modalId);
+  if (!modal) return;
+  modal.classList.add('is-hidden');
+
+  if (modalId === 'modal-console') {
+    appState.disconnectActiveRFB();
   }
-};
-
-let currentLang = localStorage.getItem('lulzvm_lang') || 'en';
-function t(key) { return LANGS[currentLang][key] || LANGS['en'][key] || key; }
-
-function setLang(lang) {
-  currentLang = lang;
-  localStorage.setItem('lulzvm_lang', lang);
-  applyTranslations();
+  if (modalId === 'modal-auth') {
+    authPromptOpen = false;
+  }
+  if (modalId === 'modal-confirm' && pendingConfirmResolve) {
+    const resolve = pendingConfirmResolve;
+    pendingConfirmResolve = null;
+    resolve(false);
+  }
 }
 
-function applyTranslations() {
-  document.querySelectorAll('[data-i18n]').forEach(el => {
-    el.textContent = t(el.dataset.i18n);
-  });
-  document.querySelectorAll('[data-i18n-ph]').forEach(el => {
-    el.placeholder = t(el.dataset.i18nPh);
-  });
-  document.querySelectorAll('[data-i18n-title]').forEach(el => {
-    el.title = t(el.dataset.i18nTitle);
-  });
-  document.getElementById('lang-selector')?.querySelectorAll('button').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.lang === currentLang);
+/**
+ * Resolve `#modal-confirm` with user acceptance or cancellation.
+ * @param {boolean} accepted
+ * @returns {void}
+ */
+function resolveConfirmModal(accepted) {
+  const modal = document.getElementById('modal-confirm');
+  if (modal) {
+    modal.classList.add('is-hidden');
+  }
+  if (pendingConfirmResolve) {
+    const resolve = pendingConfirmResolve;
+    pendingConfirmResolve = null;
+    resolve(accepted);
+  }
+}
+
+/**
+ * Display the accessible confirmation modal and return a Promise<boolean>.
+ * Replaces `window.confirm()`.
+ * @param {{ title: string, message: string }} options
+ * @returns {Promise<boolean>}
+ */
+function confirmAction({ title, message }) {
+  if (pendingConfirmResolve) {
+    pendingConfirmResolve(false);
+    pendingConfirmResolve = null;
+  }
+
+  const titleEl = document.getElementById('confirm-modal-title');
+  const msgEl = document.getElementById('confirm-modal-message');
+  if (titleEl) titleEl.textContent = title;
+  if (msgEl) msgEl.textContent = message;
+
+  openModal('modal-confirm');
+
+  const cancelBtn = document.getElementById('btn-cancel-confirm');
+  if (cancelBtn instanceof HTMLButtonElement) {
+    cancelBtn.focus();
+  }
+
+  return new Promise((resolve) => {
+    pendingConfirmResolve = resolve;
   });
 }
 
-const API = '';
+/**
+ * Query `/api/auth/status` and reflect `lan_csrf` vs `api_key` mode in sidebar.
+ * @returns {Promise<void>}
+ */
+async function refreshAuthStatus() {
+  const indicator = document.getElementById('auth-status-indicator');
+  const label = document.getElementById('auth-status-label');
 
+  try {
+    const status = await apiRequest('GET', '/api/auth/status', null, {
+      suppressUnauthorizedHandler: true,
+    });
+    appState.authStatus = status;
 
-// --- UI / UX Utilities ---
-
-function showToast(message, type = 'info') {
-    const container = document.getElementById('toast-container') || createToastContainer();
-    const toast = document.createElement('div');
-    toast.className = `toast toast-${type}`;
-    toast.innerHTML = `
-        <div class="toast-content">${message}</div>
-        <button class="toast-close" onclick="this.parentElement.remove()">&times;</button>
-    `;
-    container.appendChild(toast);
-    
-    // Auto remove after 5 seconds
-    setTimeout(() => {
-        if(toast.parentElement) toast.remove();
-    }, 5000);
-}
-
-function createToastContainer() {
-    const container = document.createElement('div');
-    container.id = 'toast-container';
-    document.body.appendChild(container);
-    return container;
-}
-
-function setBtnLoading(btn, isLoading, text = 'Loading...') {
-    if (isLoading) {
-        btn.dataset.originalText = btn.innerHTML;
-        btn.innerHTML = `<span class="spinner"></span> ${text}`;
-        btn.disabled = true;
-        btn.classList.add('btn-loading');
-    } else {
-        btn.innerHTML = btn.dataset.originalText;
-        btn.disabled = false;
-        btn.classList.remove('btn-loading');
+    if (indicator) {
+      indicator.classList.remove('is-ok', 'is-lan', 'is-required', 'is-error');
+      if (!status?.auth_required || status?.mode === 'lan_csrf') {
+        indicator.classList.add('is-lan');
+      } else if (status.authenticated) {
+        indicator.classList.add('is-ok');
+      } else {
+        indicator.classList.add('is-required');
+      }
     }
-}
 
-// --- API Core ---
-
-async function api(method, path, body = null) {
-  const headers = { 'Content-Type': 'application/json' };
-  const opts = { method, headers };
-  if (body) opts.body = JSON.stringify(body);
-  
-  const res = await fetch(`${API}${path}`, opts);
-  if (!res.ok) {
-    let errDetail = `HTTP ${res.status}`;
-    try {
-        const err = await res.json();
-        errDetail = err.detail || errDetail;
-    } catch(e) {}
-    throw new Error(errDetail);
-  }
-  if (res.status === 204) return null;
-  return res.json();
-}
-
-// --- Navigation ---
-
-async function initApp() {
-  document.querySelectorAll('.nav-item[data-view]').forEach(el => {
-    el.addEventListener('click', e => {
-      e.preventDefault();
-      switchView(el.dataset.view);
-    });
-  });
-  applyTranslations();
-  await loadDashboard();
-}
-
-function switchView(view) {
-  document.querySelectorAll('.view').forEach(v => v.style.display = 'none');
-  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
-  document.getElementById(`view-${view}`).style.display = 'block';
-  document.querySelector(`[data-view="${view}"]`)?.classList.add('active');
-  
-  if (view === 'vms') loadVMs();
-  if (view === 'storage') loadStorage();
-  if (view === 'network') loadNetwork();
-}
-
-// --- Dashboard ---
-
-async function loadDashboard() {
-  try {
-    const node = await api('GET', '/api/nodes/');
-    if (!node) return;
-    const sg = document.getElementById('node-stats');
-    sg.innerHTML = [
-        stat('CPU', node.cpu_usage + '%', node.cpu_count + ' cores'),
-        stat('Memory', node.mem_used_gb + ' / ' + node.mem_total_gb + ' GB', node.mem_percent + '%'),
-        stat('Disk', node.disk_used_gb + ' / ' + node.disk_total_gb + ' GB', ''),
-        stat('KVM', node.kvm_available ? 'Available' : 'Not available', node.qemu_version),
-    ].join('');
-
-    const vms = await api('GET', '/api/vms/');
-    document.getElementById('vm-table-container').innerHTML = vmTable(vms || []);
-  } catch(e) {
-    showToast(`Error loading dashboard: ${e.message}`, 'error');
-  }
-}
-
-function stat(label, value, sub) {
-  return `<div class="stat-card"><div class="stat-label">${label}</div>
-    <div class="stat-value">${value}</div>
-    <div class="stat-sub">${sub}</div></div>`;
-}
-
-// --- Virtual Machines ---
-
-async function loadVMs() {
-    try {
-        const vms = await api('GET', '/api/vms/') || [];
-        document.getElementById('vms-list').innerHTML = vmTable(vms);
-    } catch(e) {
-        showToast(`Error listing VMs: ${e.message}`, 'error');
+    if (label) {
+      if (!status?.auth_required || status?.mode === 'lan_csrf') {
+        label.textContent = t('auth_mode_lan');
+      } else if (status.authenticated) {
+        label.textContent = t('auth_configured');
+      } else {
+        label.textContent = t('auth_not_configured');
+      }
     }
-}
-
-function vmTable(vms) {
-  if (!vms.length) return '<p class="empty">No VMs found. Create one to get started.</p>';
-  return `<table class="data-table"><thead>
-    <tr><th>VMID</th><th>Name</th><th>Status</th><th>Memory</th><th>Cores</th><th>Actions</th></tr>
-    </thead><tbody>${vms.map(vm => `
-    <tr>
-      <td>${vm.vmid}</td>
-      <td>${vm.name}</td>
-      <td><span class="badge badge-${vm.status}">${vm.status}</span></td>
-      <td>${vm.memory_mb} MB</td>
-      <td>${vm.cores}</td>
-      <td class="actions" id="vm-actions-${vm.vmid}">
-        ${vm.status === 'stopped' || vm.status === 'error'
-          ? `<button class="btn-sm btn-green" onclick="vmAction(this, ${vm.vmid},'start')">Start</button>`
-          : `<button class="btn-sm btn-red"   onclick="vmAction(this, ${vm.vmid},'stop')">Stop</button>
-             <button class="btn-sm"           onclick="vmAction(this, ${vm.vmid},'reset')">Reset</button>
-             <button class="btn-sm btn-accent" onclick="showConsole(${vm.vmid}, '${vm.name}')">Console</button>`}
-        <button class="btn-sm" onclick="showEditVMModal(${vm.vmid})">Edit</button>
-        <button class="btn-sm btn-danger" onclick="deleteVM(this, ${vm.vmid})">Delete</button>
-      </td>
-    </tr>`).join('')}</tbody></table>`;
-}
-
-async function vmAction(btn, vmid, action) {
-  setBtnLoading(btn, true, action === 'start' ? 'Booting...' : 'Stopping...');
-  try {
-    await api('POST', `/api/vms/${vmid}/${action}`);
-    showToast(`VM ${vmid}: ${action} command sent successfully`, 'success');
-    await loadVMs();
-    if (document.getElementById('view-dashboard').style.display !== 'none') await loadDashboard();
-  } catch(e) {
-      showToast(`Error (${action} VM ${vmid}): ${e.message}`, 'error');
-      setBtnLoading(btn, false);
+  } catch (err) {
+    if (isAbortError(err)) return;
+    if (indicator) {
+      indicator.classList.remove('is-ok', 'is-lan');
+      indicator.classList.add('is-required');
+    }
+    if (label) {
+      label.textContent = hasApiToken() ? t('auth_configured') : t('auth_not_configured');
+    }
   }
 }
 
-async function deleteVM(btn, vmid) {
-  if (!confirm(`Delete VM ${vmid}? This cannot be undone.`)) return;
-  setBtnLoading(btn, true, 'Deleting...');
-  try {
-    await api('DELETE', `/api/vms/${vmid}`);
-    showToast(`VM ${vmid} deleted successfully.`, 'success');
-    await loadVMs();
-  } catch(e) {
-      showToast(`Error deleting VM ${vmid}: ${e.message}`, 'error');
-      setBtnLoading(btn, false);
+/**
+ * Open API authentication modal safely.
+ * @param {boolean} [fromUnauthorized]
+ * @returns {void}
+ */
+function openAuthModal(fromUnauthorized = false) {
+  if (fromUnauthorized && authPromptOpen) return;
+  authPromptOpen = true;
+  const input = document.getElementById('auth-api-key');
+  if (input instanceof HTMLInputElement) {
+    input.value = getApiToken();
+  }
+  openModal('modal-auth');
+  if (input instanceof HTMLInputElement) {
+    input.focus();
   }
 }
 
-function closeModal(id) {
-    document.getElementById(id).style.display = 'none';
-}
+/**
+ * Update topbar view title, active sidebar item, and visible view section.
+ * @param {'dashboard' | 'vms' | 'containers' | 'storage' | 'network'} view
+ * @returns {void}
+ */
+function setActiveViewDOM(view) {
+  appState.currentView = view;
 
-async function showCreateVMModal() {
-  try {
-      const isos = await api('GET', '/api/storage/isos') || [];
-      const select = document.getElementById('new-iso-select');
-      select.innerHTML = '<option value="">None</option>' +
-        isos.map(iso => `<option value="/var/lib/lulzvm/images/${iso}">${iso}</option>`).join('');
-      document.getElementById('modal-create-vm').style.display = 'flex';
-  } catch(e) {
-      showToast('Error loading ISOs.', 'error');
+  document.querySelectorAll('.view').forEach((section) => {
+    section.classList.toggle('is-hidden', section.id !== `view-${view}`);
+  });
+
+  document.querySelectorAll('.nav-item[data-view]').forEach((item) => {
+    if (item instanceof HTMLElement) {
+      const isActive = item.dataset.view === view;
+      item.classList.toggle('active', isActive);
+      if (isActive) {
+        item.setAttribute('aria-current', 'page');
+      } else {
+        item.removeAttribute('aria-current');
+      }
+    }
+  });
+
+  const titleEl = document.getElementById('topbar-view-title');
+  if (titleEl) {
+    titleEl.dataset.i18n = view;
+    titleEl.textContent = t(view);
   }
 }
 
-async function doCreateVM() {
-  const btn = document.querySelector('#modal-create-vm .btn-primary');
-  setBtnLoading(btn, true, 'Creating...');
-  
-  try {
-    const vmid  = parseInt(document.getElementById('new-vmid').value);
-    const name  = document.getElementById('new-name').value;
-    const mem   = parseInt(document.getElementById('new-mem').value);
-    const cores = parseInt(document.getElementById('new-cores').value);
-    const disk  = parseInt(document.getElementById('new-disk').value);
+/**
+ * Update topbar host badge from node telemetry.
+ * @param {Record<string, any> | null} node
+ * @returns {void}
+ */
+function updateHostBadge(node) {
+  const badge = document.getElementById('topbar-host-badge');
+  if (!badge || !node) return;
+  const hostname = String(node.hostname || 'local');
+  const mode = String(node.hypervisor_mode || (node.kvm_available ? 'kvm' : 'tcg'));
+  badge.textContent = `${t('host_label')}: ${hostname} (${mode})`;
+}
 
-    const filename = `vm-${vmid}-disk-0.qcow2`;
-    
-    // Primero crear disco
-    await api('POST', '/api/storage/create-disk', {
-      pool_id: 'local', filename, size_gb: disk, format: 'qcow2'
+/**
+ * Load Dashboard telemetry, VMs, and Containers concurrently using `Promise.allSettled`.
+ * @param {{ force?: boolean, silent?: boolean }} [options]
+ * @returns {Promise<void>}
+ */
+async function loadDashboard({ force = false, silent = false } = {}) {
+  const signal = appState.beginViewLoad('dashboard');
+  try {
+    const cachedNode = !force ? appState.getCached('node') : null;
+    const cachedVMs = !force ? appState.getCached('vms') : null;
+    const cachedCTs = !force ? appState.getCached('containers') : null;
+
+    const results = await Promise.allSettled([
+      cachedNode ? Promise.resolve(cachedNode) : apiRequest('GET', '/api/nodes/', null, { signal }),
+      cachedVMs ? Promise.resolve(cachedVMs) : apiRequest('GET', '/api/vms/', null, { signal }),
+      cachedCTs ? Promise.resolve(cachedCTs) : apiRequest('GET', '/api/containers/', null, { signal }),
+    ]);
+
+    if (signal.aborted) return;
+
+    const [nodeRes, vmsRes, ctsRes] = results;
+    let firstError = null;
+
+    if (nodeRes.status === 'fulfilled' && nodeRes.value) {
+      appState.nodeStats = nodeRes.value;
+      appState.setCached('node', nodeRes.value, 3500);
+      updateHostBadge(nodeRes.value);
+    } else if (nodeRes.status === 'rejected' && !isAbortError(nodeRes.reason)) {
+      firstError = firstError || nodeRes.reason;
+    }
+
+    if (vmsRes.status === 'fulfilled' && Array.isArray(vmsRes.value)) {
+      appState.vms = vmsRes.value;
+      appState.setCached('vms', vmsRes.value, 3500);
+    } else if (vmsRes.status === 'rejected' && !isAbortError(vmsRes.reason)) {
+      firstError = firstError || vmsRes.reason;
+    }
+
+    if (ctsRes.status === 'fulfilled' && Array.isArray(ctsRes.value)) {
+      appState.containers = ctsRes.value;
+      appState.setCached('containers', ctsRes.value, 3500);
+    } else if (ctsRes.status === 'rejected' && !isAbortError(ctsRes.reason)) {
+      firstError = firstError || ctsRes.reason;
+    }
+
+    renderSummaryStrip(
+      document.getElementById('summary-strip'),
+      appState.nodeStats,
+      appState.vms,
+      appState.containers
+    );
+    renderNodeStats(document.getElementById('node-stats'), appState.nodeStats);
+    renderVMTable(document.getElementById('vm-table-container'), appState.vms, 'no_vms');
+
+    if (firstError && !silent) {
+      showToast(getErrorMessage(firstError), 'error');
+    }
+  } finally {
+    appState.endViewLoad('dashboard', signal);
+  }
+}
+
+/**
+ * Re-render the VMs list from cached `appState.vms` using current search and status filters.
+ * @returns {void}
+ */
+function renderFilteredVMs() {
+  const listEl = document.getElementById('vms-list');
+  const filtered = appState.getFilteredVMs();
+  const emptyKey = appState.vms.length > 0 ? 'no_vms_filtered' : 'no_vms';
+  renderVMTable(listEl, filtered, emptyKey);
+}
+
+/**
+ * Load Virtual Machines view using `Promise.allSettled` + `AbortSignal`.
+ * @param {{ force?: boolean, silent?: boolean }} [options]
+ * @returns {Promise<void>}
+ */
+async function loadVMs({ force = false, silent = false } = {}) {
+  const signal = appState.beginViewLoad('vms');
+  try {
+    const cachedVMs = !force ? appState.getCached('vms') : null;
+    const [vmsRes] = await Promise.allSettled([
+      cachedVMs ? Promise.resolve(cachedVMs) : apiRequest('GET', '/api/vms/', null, { signal }),
+    ]);
+
+    if (signal.aborted) return;
+
+    if (vmsRes.status === 'fulfilled') {
+      const list = Array.isArray(vmsRes.value) ? vmsRes.value : [];
+      appState.vms = list;
+      appState.setCached('vms', list, 3500);
+      renderFilteredVMs();
+    } else if (!isAbortError(vmsRes.reason) && !silent) {
+      showToast(getErrorMessage(vmsRes.reason), 'error');
+    }
+  } finally {
+    appState.endViewLoad('vms', signal);
+  }
+}
+
+/**
+ * Load LXC Containers view using `Promise.allSettled` + `AbortSignal`.
+ * @param {{ force?: boolean, silent?: boolean }} [options]
+ * @returns {Promise<void>}
+ */
+async function loadContainers({ force = false, silent = false } = {}) {
+  const signal = appState.beginViewLoad('containers');
+  try {
+    const cachedCTs = !force ? appState.getCached('containers') : null;
+    const [ctsRes] = await Promise.allSettled([
+      cachedCTs ? Promise.resolve(cachedCTs) : apiRequest('GET', '/api/containers/', null, { signal }),
+    ]);
+
+    if (signal.aborted) return;
+
+    if (ctsRes.status === 'fulfilled') {
+      const list = Array.isArray(ctsRes.value) ? ctsRes.value : [];
+      appState.containers = list;
+      appState.setCached('containers', list, 3500);
+      renderContainersList(document.getElementById('containers-list'), list);
+    } else if (!isAbortError(ctsRes.reason) && !silent) {
+      showToast(getErrorMessage(ctsRes.reason), 'error');
+    }
+  } finally {
+    appState.endViewLoad('containers', signal);
+  }
+}
+
+/**
+ * Load Storage Pools & Available ISOs concurrently using `Promise.allSettled` + `AbortSignal`.
+ * @param {{ force?: boolean, silent?: boolean }} [options]
+ * @returns {Promise<void>}
+ */
+async function loadStorage({ force = false, silent = false } = {}) {
+  const signal = appState.beginViewLoad('storage');
+  try {
+    const cachedPools = !force ? appState.getCached('pools') : null;
+    const cachedISOs = !force ? appState.getCached('isos') : null;
+
+    const [poolsRes, isosRes] = await Promise.allSettled([
+      cachedPools ? Promise.resolve(cachedPools) : apiRequest('GET', '/api/storage/', null, { signal }),
+      cachedISOs ? Promise.resolve(cachedISOs) : apiRequest('GET', '/api/storage/isos', null, { signal }),
+    ]);
+
+    if (signal.aborted) return;
+
+    let firstError = null;
+
+    if (poolsRes.status === 'fulfilled') {
+      const pools = Array.isArray(poolsRes.value) ? poolsRes.value : [];
+      appState.pools = pools;
+      appState.setCached('pools', pools, 3500);
+      renderStoragePools(document.getElementById('storage-list'), pools);
+    } else if (!isAbortError(poolsRes.reason)) {
+      firstError = firstError || poolsRes.reason;
+    }
+
+    if (isosRes.status === 'fulfilled') {
+      const isos = Array.isArray(isosRes.value) ? isosRes.value : [];
+      appState.isos = isos;
+      appState.setCached('isos', isos, 3500);
+      renderISOList(document.getElementById('iso-list'), isos);
+    } else if (!isAbortError(isosRes.reason)) {
+      firstError = firstError || isosRes.reason;
+    }
+
+    if (firstError && !silent) {
+      showToast(getErrorMessage(firstError), 'error');
+    }
+  } finally {
+    appState.endViewLoad('storage', signal);
+  }
+}
+
+/**
+ * Load Network interfaces & Linux bridges concurrently using `Promise.allSettled` + `AbortSignal`.
+ * @param {{ force?: boolean, silent?: boolean }} [options]
+ * @returns {Promise<void>}
+ */
+async function loadNetwork({ force = false, silent = false } = {}) {
+  const signal = appState.beginViewLoad('network');
+  try {
+    const cachedIfaces = !force ? appState.getCached('interfaces') : null;
+    const cachedBridges = !force ? appState.getCached('bridges') : null;
+
+    const [ifacesRes, bridgesRes] = await Promise.allSettled([
+      cachedIfaces
+        ? Promise.resolve(cachedIfaces)
+        : apiRequest('GET', '/api/network/interfaces', null, { signal }),
+      cachedBridges
+        ? Promise.resolve(cachedBridges)
+        : apiRequest('GET', '/api/network/bridges', null, { signal }),
+    ]);
+
+    if (signal.aborted) return;
+
+    let firstError = null;
+
+    if (ifacesRes.status === 'fulfilled') {
+      const ifaces = Array.isArray(ifacesRes.value) ? ifacesRes.value : [];
+      appState.interfaces = ifaces;
+      appState.setCached('interfaces', ifaces, 3500);
+      renderInterfacesTable(document.getElementById('interfaces-list'), ifaces);
+    } else if (!isAbortError(ifacesRes.reason)) {
+      firstError = firstError || ifacesRes.reason;
+    }
+
+    if (bridgesRes.status === 'fulfilled') {
+      const bridges = Array.isArray(bridgesRes.value) ? bridgesRes.value : [];
+      appState.bridges = bridges;
+      appState.setCached('bridges', bridges, 3500);
+      renderBridgesTable(document.getElementById('bridges-list'), bridges);
+    } else if (!isAbortError(bridgesRes.reason)) {
+      firstError = firstError || bridgesRes.reason;
+    }
+
+    if (firstError && !silent) {
+      showToast(`${t('err_loading_net')}: ${getErrorMessage(firstError)}`, 'error');
+    }
+  } finally {
+    appState.endViewLoad('network', signal);
+  }
+}
+
+/**
+ * Refresh the currently visible view.
+ * @param {{ force?: boolean, silent?: boolean }} [options]
+ * @returns {Promise<void>}
+ */
+async function refreshCurrentView(options = {}) {
+  switch (appState.currentView) {
+    case 'dashboard':
+      await loadDashboard(options);
+      break;
+    case 'vms':
+      await loadVMs(options);
+      break;
+    case 'containers':
+      await loadContainers(options);
+      break;
+    case 'storage':
+      await loadStorage(options);
+      break;
+    case 'network':
+      await loadNetwork(options);
+      break;
+  }
+}
+
+/**
+ * Re-render the active view synchronously from cached state (e.g. after language switch).
+ * @returns {void}
+ */
+function rerenderCurrentViewFromState() {
+  updateHostBadge(appState.nodeStats);
+  switch (appState.currentView) {
+    case 'dashboard':
+      renderSummaryStrip(
+        document.getElementById('summary-strip'),
+        appState.nodeStats,
+        appState.vms,
+        appState.containers
+      );
+      renderNodeStats(document.getElementById('node-stats'), appState.nodeStats);
+      renderVMTable(document.getElementById('vm-table-container'), appState.vms, 'no_vms');
+      break;
+    case 'vms':
+      renderFilteredVMs();
+      break;
+    case 'containers':
+      renderContainersList(document.getElementById('containers-list'), appState.containers);
+      break;
+    case 'storage':
+      renderStoragePools(document.getElementById('storage-list'), appState.pools);
+      renderISOList(document.getElementById('iso-list'), appState.isos);
+      break;
+    case 'network':
+      renderInterfacesTable(document.getElementById('interfaces-list'), appState.interfaces);
+      renderBridgesTable(document.getElementById('bridges-list'), appState.bridges);
+      break;
+  }
+}
+
+/**
+ * Switch active view and trigger view data loading.
+ * @param {string} viewName
+ * @returns {Promise<void>}
+ */
+async function switchView(viewName) {
+  /** @type {Set<string>} */
+  const allowed = new Set(['dashboard', 'vms', 'containers', 'storage', 'network']);
+  const target = allowed.has(viewName) ? /** @type {import('./js/state.js').ViewName} */ (viewName) : 'dashboard';
+  setActiveViewDOM(target);
+  await refreshCurrentView({ force: false });
+}
+
+/**
+ * Apply a VM resource preset inside `#modal-create-vm`.
+ * @param {VMPresetName} presetName
+ * @returns {void}
+ */
+function applyVMPreset(presetName) {
+  const preset = VM_PRESETS[presetName];
+  if (!preset) return;
+
+  const memInput = document.getElementById('new-mem');
+  const coresInput = document.getElementById('new-cores');
+  const diskInput = document.getElementById('new-disk');
+
+  if (memInput instanceof HTMLInputElement) memInput.value = String(preset.memory_mb);
+  if (coresInput instanceof HTMLInputElement) coresInput.value = String(preset.cores);
+  if (diskInput instanceof HTMLInputElement) diskInput.value = String(preset.disk_gb);
+
+  document.querySelectorAll('[data-vm-preset]').forEach((btn) => {
+    if (btn instanceof HTMLElement) {
+      const isSelected = btn.dataset.vmPreset === presetName;
+      btn.classList.toggle('active', isSelected);
+      btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+    }
+  });
+}
+
+/**
+ * Suggest the next unused VMID/CTID >= baseId.
+ * @param {Array<Record<string, any>>} items
+ * @param {string} idKey
+ * @param {number} baseId
+ * @returns {number}
+ */
+function suggestNextId(items, idKey, baseId) {
+  const used = new Set(items.map((item) => Number(item[idKey])).filter((n) => Number.isInteger(n)));
+  let candidate = baseId;
+  while (used.has(candidate)) {
+    candidate += 1;
+  }
+  return candidate;
+}
+
+/**
+ * Open Create VM modal after loading available ISOs and bridges concurrently.
+ * @returns {Promise<void>}
+ */
+async function openCreateVMModal() {
+  const [isosRes, bridgesRes] = await Promise.allSettled([
+    apiRequest('GET', '/api/storage/isos'),
+    apiRequest('GET', '/api/network/bridges'),
+  ]);
+
+  const isos = isosRes.status === 'fulfilled' && Array.isArray(isosRes.value) ? isosRes.value : appState.isos;
+  const bridges =
+    bridgesRes.status === 'fulfilled' && Array.isArray(bridgesRes.value)
+      ? bridgesRes.value
+      : appState.bridges;
+
+  const vmidInput = document.getElementById('new-vmid');
+  if (vmidInput instanceof HTMLInputElement) {
+    vmidInput.value = String(suggestNextId(appState.vms, 'vmid', 100));
+  }
+  const nameInput = document.getElementById('new-name');
+  if (nameInput instanceof HTMLInputElement) {
+    nameInput.value = '';
+  }
+
+  populateISOSelect(
+    /** @type {HTMLSelectElement | null} */ (document.getElementById('new-iso-select')),
+    isos
+  );
+  populateBridgeSelect(
+    /** @type {HTMLSelectElement | null} */ (document.getElementById('new-bridge-select')),
+    bridges,
+    'lulzbr0'
+  );
+
+  openModal('modal-create-vm');
+}
+
+/**
+ * Create a virtual disk and VM; rolls back disk on VM creation failure.
+ * @param {HTMLButtonElement | null} submitBtn
+ * @returns {Promise<void>}
+ */
+async function handleCreateVM(submitBtn) {
+  const vmidInput = /** @type {HTMLInputElement | null} */ (document.getElementById('new-vmid'));
+  const nameInput = /** @type {HTMLInputElement | null} */ (document.getElementById('new-name'));
+  const memInput = /** @type {HTMLInputElement | null} */ (document.getElementById('new-mem'));
+  const coresInput = /** @type {HTMLInputElement | null} */ (document.getElementById('new-cores'));
+  const diskInput = /** @type {HTMLInputElement | null} */ (document.getElementById('new-disk'));
+  const biosSelect = /** @type {HTMLSelectElement | null} */ (document.getElementById('new-bios'));
+  const machineSelect = /** @type {HTMLSelectElement | null} */ (document.getElementById('new-machine'));
+  const cpuSelect = /** @type {HTMLSelectElement | null} */ (document.getElementById('new-cpu-type'));
+  const bridgeSelect = /** @type {HTMLSelectElement | null} */ (document.getElementById('new-bridge-select'));
+  const isoSelect = /** @type {HTMLSelectElement | null} */ (document.getElementById('new-iso-select'));
+  const onbootCheck = /** @type {HTMLInputElement | null} */ (document.getElementById('new-onboot'));
+
+  /** @type {Record<string, unknown>} */
+  let clean;
+  try {
+    clean = validateVMCreatePayload({
+      vmid: Number(vmidInput?.value),
+      name: nameInput?.value || '',
+      memory_mb: Number(memInput?.value),
+      cores: Number(coresInput?.value),
+      disk_gb: Number(diskInput?.value),
+      bios: biosSelect?.value || 'seabios',
+      machine: machineSelect?.value || 'q35',
+      cpu_type: cpuSelect?.value || 'host',
+      bridge: bridgeSelect?.value || 'lulzbr0',
+      cdrom: isoSelect?.value || null,
+      onboot: Boolean(onbootCheck?.checked),
     });
-    
-    // Luego registrar VM
-    await api('POST', '/api/vms/', {
-      vmid, name, memory_mb: mem, cores,
-      disks: [{ id:'scsi0', bus:'virtio', storage:'local', file: filename, size_gb: disk, cache:'none', aio:'io_uring' }],
-      nics:  [{ id:'net0', model:'virtio', bridge:'lulzbr0', mac:'', vlan:0 }],
-      cdrom: document.getElementById('new-iso-select').value || null,
+  } catch (err) {
+    showToast(getErrorMessage(err), 'error');
+    return;
+  }
+
+  const vmid = Number(clean.vmid);
+  const diskGb = Number(clean.disk_gb || 10);
+  const bridge = String(clean.bridge || 'lulzbr0');
+  const filename = `vm-${vmid}-disk-0.qcow2`;
+  let diskCreated = false;
+
+  setButtonLoading(submitBtn, true, t('creating'));
+  try {
+    await apiRequest('POST', '/api/storage/create-disk', {
+      pool_id: 'local',
+      filename,
+      size_gb: diskGb,
+      format: 'qcow2',
     });
-    
-    showToast(`VM ${vmid} created successfully.`, 'success');
+    diskCreated = true;
+
+    await apiRequest('POST', '/api/vms/', {
+      ...clean,
+      disks: [
+        {
+          id: 'scsi0',
+          bus: 'virtio',
+          storage: 'local',
+          file: filename,
+          size_gb: diskGb,
+          cache: 'none',
+          aio: 'io_uring',
+        },
+      ],
+      nics: [
+        {
+          id: 'net0',
+          model: 'virtio',
+          bridge,
+          mac: '',
+          vlan: 0,
+        },
+      ],
+    });
+
+    appState.invalidateCache('vms');
+    appState.invalidateCache('pools');
+    showToast(t('vm_created', { vmid }), 'success');
     closeModal('modal-create-vm');
-    await loadVMs();
-  } catch(e) {
-      showToast(`Error creating VM: ${e.message}`, 'error');
-  } finally {
-      setBtnLoading(btn, false);
-  }
-}
-
-// --- Modals and ISO Management ---
-
-async function showEditVMModal(vmid) {
-    try {
-      const vm = await api('GET', `/api/vms/${vmid}`);
-      const isos = await api('GET', '/api/storage/isos') || [];
-      
-      document.getElementById('edit-vmid').value = vmid;
-      document.getElementById('edit-name').value = vm.vm.name;
-      document.getElementById('edit-mem').value  = vm.hardware.memory_mb;
-      document.getElementById('edit-cores').value = vm.hardware.cores;
-      document.getElementById('edit-onboot').checked = vm.options.onboot;
-      
-      const select = document.getElementById('edit-iso-select');
-      select.innerHTML = '<option value="">None</option>' + 
-        isos.map(iso => `<option value="/var/lib/lulzvm/images/${iso}" ${vm.boot.cdrom.includes(iso) ? 'selected' : ''}>${iso}</option>`).join('');
-        
-      document.getElementById('modal-edit-vm').style.display = 'flex';
-    } catch(e) {
-        showToast(`Error loading VM details: ${e.message}`, 'error');
-    }
-}
-
-async function doUpdateVM() {
-  const btn = document.querySelector('#modal-edit-vm .btn-primary');
-  setBtnLoading(btn, true, 'Saving...');
-  try {
-    const vmid = document.getElementById('edit-vmid').value;
-    const data = {
-      name:      document.getElementById('edit-name').value,
-      memory_mb: parseInt(document.getElementById('edit-mem').value),
-      cores:     parseInt(document.getElementById('edit-cores').value),
-      cdrom:     document.getElementById('edit-iso-select').value || "",
-      onboot:    document.getElementById('edit-onboot').checked
-    };
-    await api('PUT', `/api/vms/${vmid}`, data);
-    showToast('VM updated successfully.', 'success');
-    closeModal('modal-edit-vm');
-    await loadVMs();
-  } catch(e) {
-      showToast(`Error updating VM: ${e.message}`, 'error');
-  } finally {
-      setBtnLoading(btn, false);
-  }
-}
-
-async function loadStorage() {
-  try {
-      const pools = await api('GET', '/api/storage/') || [];
-      document.getElementById('storage-list').innerHTML =
-        pools.map(p => `<div class="stat-card">
-          <div class="stat-label">${p.id}</div>
-          <div class="stat-value">${p.name}</div>
-          <div class="stat-sub">${p.type} — ${p.path || p.dataset || ''}</div>
-        </div>`).join('');
-        
-      const isos = await api('GET', '/api/storage/isos') || [];
-      document.getElementById('iso-list').innerHTML = 
-        isos.map(iso => `<div class="stat-card">
-          <div class="stat-label">ISO Image</div>
-          <div class="stat-value" style="font-size: 1rem; word-break: break-all;">${iso}</div>
-        </div>`).join('');
-  } catch (e) {
-      showToast(`Error loading storage: ${e.message}`, 'error');
-  }
-}
-
-function showUploadISOModal() {
-  document.getElementById('modal-upload-iso').style.display = 'flex';
-}
-
-async function doUploadISO() {
-  const fileInput = document.getElementById('iso-file');
-  if (!fileInput.files.length) {
-      showToast('Please select an ISO file', 'error');
-      return;
-  }
-  
-  const file = fileInput.files[0];
-  const formData = new FormData();
-  formData.append('file', file);
-  
-  const btn = document.getElementById('btn-do-upload');
-  const progress = document.getElementById('upload-progress');
-  const progressBar = document.getElementById('upload-progress-bar');
-  
-  setBtnLoading(btn, true, 'Uploading...');
-  progress.style.display = 'block';
-  
-  const xhr = new XMLHttpRequest();
-  xhr.open('POST', `${API}/api/storage/upload-iso`);
-  
-  xhr.upload.onprogress = (e) => {
-    if (e.lengthComputable) {
-      const pct = Math.round((e.loaded / e.total) * 100);
-      progressBar.style.width = pct + '%';
-    }
-  };
-  
-  xhr.onload = async () => {
-    setBtnLoading(btn, false);
-    progress.style.display = 'none';
-    progressBar.style.width = '0%';
-    if (xhr.status === 201) {
-      showToast('ISO uploaded successfully.', 'success');
-      closeModal('modal-upload-iso');
-      await loadStorage();
+    await refreshCurrentView({ force: true });
+  } catch (err) {
+    if (diskCreated) {
+      try {
+        await apiRequest('DELETE', `/api/storage/local/${encodeURIComponent(filename)}`);
+        showToast(`${getErrorMessage(err)} — ${t('vm_rollback_disk', { filename })}`, 'warning');
+      } catch {
+        showToast(`${getErrorMessage(err)} — ${t('vm_rollback_failed', { filename })}`, 'error');
+      }
     } else {
-      showToast('Upload failed. Check file size or permissions.', 'error');
+      showToast(getErrorMessage(err), 'error');
     }
-  };
-  
-  xhr.send(formData);
-}
-
-// --- Network ---
-
-async function loadNetwork() {
-  try {
-      const ifaces = await api('GET', '/api/network/interfaces') || [];
-      const bridges = await api('GET', '/api/network/bridges') || [];
-      
-      document.getElementById('interfaces-list').innerHTML = `<table class="data-table"><thead>
-        <tr><th>Name</th><th>Status</th><th>IP</th></tr></thead><tbody>
-        ${ifaces.map(i => `<tr><td>${i.name}</td><td>${i.isup ? '<span class="badge badge-running">UP</span>' : '<span class="badge badge-stopped">DOWN</span>'}</td><td>${i.ip || '-'}</td></tr>`).join('')}
-        </tbody></table>`;
-        
-      document.getElementById('bridges-list').innerHTML = `<table class="data-table"><thead>
-        <tr><th>Name</th><th>Address</th><th>Ports</th></tr></thead><tbody>
-        ${bridges.map(b => `<tr><td>${b.name}</td><td>${b.address || '-'}</td><td>${b.interfaces.join(', ') || '-'}</td></tr>`).join('')}
-        ${bridges.length === 0 ? '<tr><td colspan="3">No bridges configured</td></tr>' : ''}
-        </tbody></table>`;
-  } catch(e) {
-      showToast(`Error loading network: ${e.message}`, 'error');
+  } finally {
+    setButtonLoading(submitBtn, false);
   }
 }
 
-async function showCreateBridgeModal() {
+/**
+ * Open Edit VM modal populated with VM details and ISO list.
+ * @param {number} vmid
+ * @returns {Promise<void>}
+ */
+async function openEditVMModal(vmid) {
+  const [vmRes, isosRes] = await Promise.allSettled([
+    apiRequest('GET', `/api/vms/${vmid}`),
+    apiRequest('GET', '/api/storage/isos'),
+  ]);
+
+  if (vmRes.status !== 'fulfilled' || !vmRes.value) {
+    const err = vmRes.status === 'rejected' ? vmRes.reason : new Error(t('error_generic'));
+    showToast(getErrorMessage(err), 'error');
+    return;
+  }
+
+  const vm = vmRes.value;
+  const isos = isosRes.status === 'fulfilled' && Array.isArray(isosRes.value) ? isosRes.value : appState.isos;
+
+  const editId = /** @type {HTMLInputElement | null} */ (document.getElementById('edit-vmid'));
+  const editName = /** @type {HTMLInputElement | null} */ (document.getElementById('edit-name'));
+  const editMem = /** @type {HTMLInputElement | null} */ (document.getElementById('edit-mem'));
+  const editCores = /** @type {HTMLInputElement | null} */ (document.getElementById('edit-cores'));
+  const editOnboot = /** @type {HTMLInputElement | null} */ (document.getElementById('edit-onboot'));
+  const editIso = /** @type {HTMLSelectElement | null} */ (document.getElementById('edit-iso-select'));
+
+  if (editId) editId.value = String(vm.vmid ?? vmid);
+  if (editName) editName.value = String(vm.name ?? vm.vm?.name ?? '');
+  if (editMem) editMem.value = String(vm.memory_mb ?? vm.hardware?.memory_mb ?? 512);
+  if (editCores) editCores.value = String(vm.cores ?? vm.hardware?.cores ?? 1);
+  if (editOnboot) editOnboot.checked = Boolean(vm.onboot ?? vm.options?.onboot ?? false);
+
+  const currentCdrom = String(vm.cdrom ?? vm.boot?.cdrom ?? '');
+  populateISOSelect(editIso, isos, currentCdrom);
+
+  openModal('modal-edit-vm');
+}
+
+/**
+ * Save VM edits via `PUT /api/vms/{vmid}`.
+ * @param {HTMLButtonElement | null} submitBtn
+ * @returns {Promise<void>}
+ */
+async function handleUpdateVM(submitBtn) {
+  const editId = /** @type {HTMLInputElement | null} */ (document.getElementById('edit-vmid'));
+  const editName = /** @type {HTMLInputElement | null} */ (document.getElementById('edit-name'));
+  const editMem = /** @type {HTMLInputElement | null} */ (document.getElementById('edit-mem'));
+  const editCores = /** @type {HTMLInputElement | null} */ (document.getElementById('edit-cores'));
+  const editIso = /** @type {HTMLSelectElement | null} */ (document.getElementById('edit-iso-select'));
+  const editOnboot = /** @type {HTMLInputElement | null} */ (document.getElementById('edit-onboot'));
+
+  const vmid = Number(editId?.value);
+  /** @type {Record<string, unknown>} */
+  let clean;
   try {
-      const ifaces = await api('GET', '/api/network/interfaces') || [];
-      const select = document.getElementById('new-bridge-ports');
-      select.innerHTML = '<option value="">None</option>' + 
-        ifaces.map(i => `<option value="${i.name}">${i.name}</option>`).join('');
-      document.getElementById('modal-create-bridge').style.display = 'flex';
-  } catch(e) {
-      showToast('Error loading interfaces.', 'error');
+    clean = validateVMUpdatePayload({
+      name: editName?.value || '',
+      memory_mb: Number(editMem?.value),
+      cores: Number(editCores?.value),
+      cdrom: editIso?.value || '',
+      onboot: Boolean(editOnboot?.checked),
+    });
+  } catch (err) {
+    showToast(getErrorMessage(err), 'error');
+    return;
+  }
+
+  setButtonLoading(submitBtn, true, t('saving'));
+  try {
+    await apiRequest('PUT', `/api/vms/${vmid}`, clean);
+    appState.invalidateCache('vms');
+    showToast(t('vm_updated', { vmid }), 'success');
+    closeModal('modal-edit-vm');
+    await refreshCurrentView({ force: true });
+  } catch (err) {
+    showToast(getErrorMessage(err), 'error');
+  } finally {
+    setButtonLoading(submitBtn, false);
   }
 }
 
-async function doCreateBridge() {
-  try {
-      const name = document.getElementById('new-bridge-name').value;
-      const addr = document.getElementById('new-bridge-addr').value;
-      const port = document.getElementById('new-bridge-ports').value;
-      
-      const bridges = await api('GET', '/api/network/bridges') || [];
-      bridges.push({
-          name: name,
-          address: addr || null,
-          autostart: true,
-          interfaces: port ? [port] : []
-      });
-      
-      await api('POST', '/api/network/bridges', { bridges });
-      showToast('Bridge saved. Remember to Apply Changes.', 'success');
-      closeModal('modal-create-bridge');
-      await loadNetwork();
-  } catch(e) {
-      showToast(`Error: ${e.message}`, 'error');
+/**
+ * Execute VM action (`start` | `stop` | `reset` | `console` | `edit` | `delete`).
+ * @param {HTMLButtonElement} btn
+ * @param {number} vmid
+ * @param {string} action
+ * @param {string} [vmName]
+ * @returns {Promise<void>}
+ */
+async function handleVMAction(btn, vmid, action, vmName = '') {
+  if (action === 'edit') {
+    await openEditVMModal(vmid);
+    return;
+  }
+  if (action === 'console') {
+    await openConsoleModal(vmid, vmName || `VM ${vmid}`);
+    return;
+  }
+  if (action === 'delete') {
+    const confirmed = await confirmAction({
+      title: t('confirm_delete_vm_title'),
+      message: t('confirm_delete_vm_msg', { vmid, name: vmName || `VM ${vmid}` }),
+    });
+    if (!confirmed) return;
+
+    setButtonLoading(btn, true, t('deleting'));
+    try {
+      await apiRequest('DELETE', `/api/vms/${vmid}`);
+      appState.invalidateCache('vms');
+      showToast(t('vm_deleted', { vmid }), 'success');
+      await refreshCurrentView({ force: true });
+    } catch (err) {
+      showToast(getErrorMessage(err), 'error');
+      setButtonLoading(btn, false);
+    }
+    return;
+  }
+
+  if (action === 'start' || action === 'stop' || action === 'reset') {
+    const loadingKey =
+      action === 'start' ? 'starting' : action === 'stop' ? 'stopping' : 'resetting';
+    setButtonLoading(btn, true, t(loadingKey));
+    try {
+      await apiRequest('POST', `/api/vms/${vmid}/${action}`);
+      appState.invalidateCache('vms');
+      showToast(t('vm_action_ok', { vmid, action: t(`action_${action}`) }), 'success');
+      await refreshCurrentView({ force: true });
+    } catch (err) {
+      showToast(getErrorMessage(err), 'error');
+      setButtonLoading(btn, false);
+    }
   }
 }
 
-async function applyNetwork() {
-  try {
-      await api('POST', '/api/network/apply');
-      showToast('Network configuration applied successfully.', 'success');
-      await loadNetwork();
-  } catch(e) {
-      showToast(`Error applying network: ${e.message}`, 'error');
+/**
+ * Open VNC Console modal and initialize noVNC RFB session safely.
+ * @param {number} vmid
+ * @param {string} name
+ * @returns {Promise<void>}
+ */
+async function openConsoleModal(vmid, name) {
+  appState.disconnectActiveRFB();
+
+  const titleEl = document.getElementById('console-title');
+  if (titleEl) {
+    titleEl.textContent = `${t('action_console')}: ${name} (ID: ${vmid})`;
   }
-}
 
-// --- VNC Console ---
-
-async function showConsole(vmid, name) {
-  document.getElementById('console-title').textContent = `${t('action_console')}: ${name} (ID: ${vmid})`;
   const container = document.getElementById('noVNC_container');
-  container.innerHTML = `<div class="spinner" style="border-width: 3px; border-top-color: var(--accent); width: 40px; height: 40px; margin: 0 auto;"></div><p style="color: var(--text2); margin-top: 1rem; text-align: center;">${t('vnc_loading')}</p>`;
-  document.getElementById('modal-console').style.display = 'flex';
+  renderConsoleStatus(container, { type: 'loading', message: t('vnc_loading') });
+  openModal('modal-console');
+
+  if (!container) return;
+
+  /** @type {any} */
+  let RFBClass;
+  try {
+    const mod = await import(NOVNC_MODULE_URL);
+    RFBClass = mod.default;
+  } catch (err) {
+    renderConsoleStatus(container, {
+      type: 'error',
+      message: t('vnc_load_error'),
+      detail: getErrorMessage(err),
+    });
+    showToast(t('vnc_load_error'), 'error');
+    return;
+  }
+
+  // Abort connection if user closed the modal while module was loading
+  const modal = document.getElementById('modal-console');
+  if (!modal || modal.classList.contains('is-hidden')) {
+    return;
+  }
 
   const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
   const wsUrl = `${protocol}://${window.location.host}/api/vms/${vmid}/vnc`;
+  const token = getApiToken();
 
-  if (!window.RFB) {
-    try {
-      const mod = await import('https://cdn.jsdelivr.net/npm/@novnc/novnc/core/rfb.js');
-      window.RFB = mod.default;
-    } catch (e) {
-      container.innerHTML = `<p style="color: var(--red); text-align: center;"><strong>Critical Error:</strong> Could not load VNC module.</p>`;
-      showToast('Failed to load noVNC library.', 'error');
-      return;
-    }
-  }
-
-  _startRFB(window.RFB, container, wsUrl);
-}
-
-function _startRFB(RFB, container, wsUrl) {
   try {
-    container.innerHTML = '';
-    const rfb = new RFB(container, wsUrl);
+    // Clear spinner placeholder before mounting noVNC canvas
+    renderConsoleStatus(container, { type: 'info', message: '' });
+    while (container.firstChild) {
+      container.removeChild(container.firstChild);
+    }
+
+    const rfbOptions = token
+      ? { wsProtocols: ['binary', `bearer.${token}`] }
+      : { wsProtocols: ['binary'] };
+    const rfb = new RFBClass(container, wsUrl, rfbOptions);
     rfb.scaleViewport = true;
     rfb.resizeSession = true;
-    
-    rfb.addEventListener('disconnect', (e) => {
-      if (document.getElementById('modal-console').style.display !== 'none') {
-        container.innerHTML = `<p style="color: var(--red); text-align: center; font-weight: bold;">[VNC] Disconnected by server.</p>`;
+
+    rfb.addEventListener('connect', () => {
+      showToast(`${t('vnc_connected')}: ${name}`, 'success');
+    });
+
+    rfb.addEventListener('disconnect', () => {
+      if (modal && !modal.classList.contains('is-hidden')) {
+        renderConsoleStatus(container, {
+          type: 'disconnected',
+          message: t('vnc_disconnected'),
+        });
+      }
+      if (appState.activeRFB === rfb) {
+        appState.activeRFB = null;
       }
     });
-    rfb.addEventListener('connect', () => {
-      console.log(`[VNC] Connection established to ${wsUrl}`);
+
+    appState.setActiveRFB(rfb);
+  } catch (err) {
+    renderConsoleStatus(container, {
+      type: 'error',
+      message: t('vnc_error'),
+      detail: getErrorMessage(err),
     });
-  } catch (e) {
-    container.innerHTML = `<p style="color: var(--red); text-align: center;">Error VNC local: ${e.message}</p>`;
-    showToast(`Error al inicializar consola: ${e.message}`, "error");
+    showToast(`${t('vnc_error')}: ${getErrorMessage(err)}`, 'error');
   }
 }
 
-Object.assign(window, {
-    closeModal, switchView, loadDashboard, loadVMs,
-    loadStorage, vmAction, deleteVM, showCreateVMModal, doCreateVM,
-    showEditVMModal, doUpdateVM, showUploadISOModal, doUploadISO, showConsole,
-    loadNetwork, showCreateBridgeModal, doCreateBridge, applyNetwork,
-    setLang
+/**
+ * Open Create Container modal with current bridge options.
+ * @returns {Promise<void>}
+ */
+async function openCreateContainerModal() {
+  let bridges = appState.bridges;
+  try {
+    const fetched = await apiRequest('GET', '/api/network/bridges');
+    if (Array.isArray(fetched)) {
+      bridges = fetched;
+      appState.bridges = fetched;
+    }
+  } catch {
+    // Fallback to cached bridges
+  }
+
+  const ctidInput = document.getElementById('new-ctid');
+  if (ctidInput instanceof HTMLInputElement) {
+    ctidInput.value = String(suggestNextId(appState.containers, 'ctid', 200));
+  }
+  const nameInput = document.getElementById('new-ct-name');
+  if (nameInput instanceof HTMLInputElement) {
+    nameInput.value = '';
+  }
+
+  populateBridgeSelect(
+    /** @type {HTMLSelectElement | null} */ (document.getElementById('new-ct-bridge')),
+    bridges,
+    'lulzbr0'
+  );
+
+  openModal('modal-create-ct');
+}
+
+/**
+ * Create a new LXC container via `POST /api/containers/`.
+ * @param {HTMLButtonElement | null} submitBtn
+ * @returns {Promise<void>}
+ */
+async function handleCreateContainer(submitBtn) {
+  const ctidInput = /** @type {HTMLInputElement | null} */ (document.getElementById('new-ctid'));
+  const nameInput = /** @type {HTMLInputElement | null} */ (document.getElementById('new-ct-name'));
+  const tplInput = /** @type {HTMLInputElement | null} */ (document.getElementById('new-ct-template'));
+  const memInput = /** @type {HTMLInputElement | null} */ (document.getElementById('new-ct-mem'));
+  const coresInput = /** @type {HTMLInputElement | null} */ (document.getElementById('new-ct-cores'));
+  const rootfsInput = /** @type {HTMLInputElement | null} */ (document.getElementById('new-ct-rootfs'));
+  const bridgeSelect = /** @type {HTMLSelectElement | null} */ (document.getElementById('new-ct-bridge'));
+  const ipInput = /** @type {HTMLInputElement | null} */ (document.getElementById('new-ct-ip'));
+  const unprivCheck = /** @type {HTMLInputElement | null} */ (document.getElementById('new-ct-unprivileged'));
+  const autoCheck = /** @type {HTMLInputElement | null} */ (document.getElementById('new-ct-autostart'));
+
+  /** @type {Record<string, unknown>} */
+  let clean;
+  try {
+    clean = validateContainerCreatePayload({
+      ctid: Number(ctidInput?.value),
+      name: nameInput?.value || '',
+      template: tplInput?.value || 'alpine-3.20',
+      memory_mb: Number(memInput?.value),
+      cores: Number(coresInput?.value),
+      rootfs_gb: Number(rootfsInput?.value),
+      bridge: bridgeSelect?.value || 'lulzbr0',
+      ip_cidr: ipInput?.value || 'dhcp',
+      unprivileged: Boolean(unprivCheck?.checked ?? true),
+      autostart: Boolean(autoCheck?.checked),
+    });
+  } catch (err) {
+    showToast(getErrorMessage(err), 'error');
+    return;
+  }
+
+  setButtonLoading(submitBtn, true, t('creating'));
+  try {
+    await apiRequest('POST', '/api/containers/', clean);
+    appState.invalidateCache('containers');
+    showToast(t('ct_created', { ctid: String(clean.ctid) }), 'success');
+    closeModal('modal-create-ct');
+    await refreshCurrentView({ force: true });
+  } catch (err) {
+    showToast(getErrorMessage(err), 'error');
+  } finally {
+    setButtonLoading(submitBtn, false);
+  }
+}
+
+/**
+ * Execute LXC container action (`start` | `stop` | `delete`).
+ * @param {HTMLButtonElement} btn
+ * @param {number} ctid
+ * @param {string} action
+ * @param {string} [ctName]
+ * @returns {Promise<void>}
+ */
+async function handleContainerAction(btn, ctid, action, ctName = '') {
+  if (action === 'delete') {
+    const confirmed = await confirmAction({
+      title: t('confirm_delete_ct_title'),
+      message: t('confirm_delete_ct_msg', { ctid, name: ctName || `CT ${ctid}` }),
+    });
+    if (!confirmed) return;
+
+    setButtonLoading(btn, true, t('deleting'));
+    try {
+      await apiRequest('DELETE', `/api/containers/${ctid}`);
+      appState.invalidateCache('containers');
+      showToast(t('ct_deleted', { ctid }), 'success');
+      await refreshCurrentView({ force: true });
+    } catch (err) {
+      showToast(getErrorMessage(err), 'error');
+      setButtonLoading(btn, false);
+    }
+    return;
+  }
+
+  if (action === 'start' || action === 'stop') {
+    setButtonLoading(btn, true, t(action === 'start' ? 'starting' : 'stopping'));
+    try {
+      await apiRequest('POST', `/api/containers/${ctid}/${action}`);
+      appState.invalidateCache('containers');
+      showToast(t('ct_action_ok', { ctid, action: t(`action_${action}`) }), 'success');
+      await refreshCurrentView({ force: true });
+    } catch (err) {
+      showToast(getErrorMessage(err), 'error');
+      setButtonLoading(btn, false);
+    }
+  }
+}
+
+/**
+ * Update selected ISO filename label and pending file reference.
+ * @param {File | null} file
+ * @returns {void}
+ */
+function setSelectedISOFile(file) {
+  appState.pendingISOFile = file;
+  const label = document.getElementById('iso-selected-name');
+  if (!label) return;
+  if (file) {
+    label.textContent = `${file.name} (${formatFileSize(file.size)})`;
+  } else {
+    label.textContent = t('no_file_selected');
+  }
+}
+
+/**
+ * Reset upload form and open `#modal-upload-iso`.
+ * @returns {void}
+ */
+function openUploadISOModal() {
+  const fileInput = document.getElementById('iso-file');
+  if (fileInput instanceof HTMLInputElement) {
+    fileInput.value = '';
+  }
+  setSelectedISOFile(null);
+
+  const track = document.getElementById('upload-progress');
+  const bar = document.getElementById('upload-progress-bar');
+  if (track) track.classList.add('is-hidden');
+  if (bar instanceof HTMLProgressElement) bar.value = 0;
+
+  openModal('modal-upload-iso');
+}
+
+/**
+ * Validate and upload the selected ISO file with progress bar updates.
+ * @param {HTMLButtonElement | null} uploadBtn
+ * @returns {Promise<void>}
+ */
+async function handleUploadISO(uploadBtn) {
+  const fileInput = /** @type {HTMLInputElement | null} */ (document.getElementById('iso-file'));
+  const file = fileInput?.files?.[0] || appState.pendingISOFile;
+
+  try {
+    validateISOFile(file);
+  } catch (err) {
+    showToast(getErrorMessage(err), 'error');
+    return;
+  }
+
+  if (!file) return;
+
+  const track = document.getElementById('upload-progress');
+  const bar = document.getElementById('upload-progress-bar');
+  if (track) track.classList.remove('is-hidden');
+  if (bar instanceof HTMLProgressElement) bar.value = 0;
+
+  setButtonLoading(uploadBtn, true, t('uploading'));
+  try {
+    await uploadISOFile(file, {
+      onProgress: (percent) => {
+        if (bar instanceof HTMLProgressElement) {
+          bar.value = percent;
+        }
+      },
+    });
+    appState.invalidateCache('isos');
+    appState.invalidateCache('pools');
+    showToast(t('iso_uploaded', { filename: file.name }), 'success');
+    closeModal('modal-upload-iso');
+    await loadStorage({ force: true });
+  } catch (err) {
+    if (!isAbortError(err)) {
+      showToast(getErrorMessage(err) || t('upload_failed'), 'error');
+    }
+  } finally {
+    setButtonLoading(uploadBtn, false);
+    if (track) track.classList.add('is-hidden');
+    if (bar instanceof HTMLProgressElement) bar.value = 0;
+  }
+}
+
+/**
+ * Delete an ISO image after confirmation.
+ * @param {HTMLButtonElement} btn
+ * @param {string} filename
+ * @returns {Promise<void>}
+ */
+async function handleDeleteISO(btn, filename) {
+  const confirmed = await confirmAction({
+    title: t('confirm_delete_iso_title'),
+    message: t('confirm_delete_iso_msg', { filename }),
+  });
+  if (!confirmed) return;
+
+  setButtonLoading(btn, true, t('deleting'));
+  try {
+    const encoded = encodeURIComponent(filename);
+    try {
+      await apiRequest('DELETE', `/api/storage/isos/${encoded}`);
+    } catch (err) {
+      if (err instanceof ApiError && (err.status === 404 || err.status === 405)) {
+        await apiRequest('DELETE', `/api/storage/local/${encoded}`);
+      } else {
+        throw err;
+      }
+    }
+    appState.invalidateCache('isos');
+    appState.invalidateCache('pools');
+    showToast(t('iso_deleted', { filename }), 'success');
+    await loadStorage({ force: true });
+  } catch (err) {
+    showToast(getErrorMessage(err), 'error');
+    setButtonLoading(btn, false);
+  }
+}
+
+/**
+ * Open Create Linux Bridge modal with physical interface port options.
+ * @returns {Promise<void>}
+ */
+async function openCreateBridgeModal() {
+  let ifaces = appState.interfaces;
+  try {
+    const fetched = await apiRequest('GET', '/api/network/interfaces');
+    if (Array.isArray(fetched)) {
+      ifaces = fetched;
+      appState.interfaces = fetched;
+    }
+  } catch (err) {
+    showToast(`${t('err_loading_ifaces')} ${getErrorMessage(err)}`, 'error');
+  }
+
+  populateBridgePortsSelect(
+    /** @type {HTMLSelectElement | null} */ (document.getElementById('new-bridge-ports')),
+    ifaces
+  );
+  openModal('modal-create-bridge');
+}
+
+/**
+ * Validate and persist a new Linux bridge via `POST /api/network/bridges`.
+ * @param {HTMLButtonElement | null} submitBtn
+ * @returns {Promise<void>}
+ */
+async function handleCreateBridge(submitBtn) {
+  const nameInput = /** @type {HTMLInputElement | null} */ (document.getElementById('new-bridge-name'));
+  const addrInput = /** @type {HTMLInputElement | null} */ (document.getElementById('new-bridge-addr'));
+  const portSelect = /** @type {HTMLSelectElement | null} */ (document.getElementById('new-bridge-ports'));
+
+  /** @type {Record<string, unknown>} */
+  let bridgeConfig;
+  try {
+    bridgeConfig = validateBridgePayload({
+      name: nameInput?.value || '',
+      address: addrInput?.value || null,
+      autostart: true,
+      interfaces: portSelect?.value ? [portSelect.value] : [],
+    });
+  } catch (err) {
+    showToast(getErrorMessage(err), 'error');
+    return;
+  }
+
+  setButtonLoading(submitBtn, true, t('saving'));
+  try {
+    const existing = await apiRequest('GET', '/api/network/bridges');
+    const bridges = Array.isArray(existing) ? [...existing] : [];
+    const bridgeName = String(bridgeConfig.name);
+
+    if (bridges.some((b) => String(b.name) === bridgeName)) {
+      showToast(t('bridge_duplicate', { name: bridgeName }), 'error');
+      return;
+    }
+
+    bridges.push(bridgeConfig);
+    await apiRequest('POST', '/api/network/bridges', { bridges });
+
+    appState.invalidateCache('bridges');
+    showToast(t('bridge_saved'), 'success');
+    closeModal('modal-create-bridge');
+    await loadNetwork({ force: true });
+  } catch (err) {
+    showToast(getErrorMessage(err), 'error');
+  } finally {
+    setButtonLoading(submitBtn, false);
+  }
+}
+
+/**
+ * Delete a Linux bridge after confirmation.
+ * @param {HTMLButtonElement} btn
+ * @param {string} bridgeName
+ * @returns {Promise<void>}
+ */
+async function handleDeleteBridge(btn, bridgeName) {
+  const confirmed = await confirmAction({
+    title: t('confirm_delete_bridge_title'),
+    message: t('confirm_delete_bridge_msg', { name: bridgeName }),
+  });
+  if (!confirmed) return;
+
+  setButtonLoading(btn, true, t('deleting'));
+  try {
+    await apiRequest('DELETE', `/api/network/bridges/${encodeURIComponent(bridgeName)}`);
+    appState.invalidateCache('bridges');
+    showToast(t('bridge_deleted', { name: bridgeName }), 'success');
+    await loadNetwork({ force: true });
+  } catch (err) {
+    showToast(getErrorMessage(err), 'error');
+    setButtonLoading(btn, false);
+  }
+}
+
+/**
+ * Apply pending Linux bridge configuration live via `POST /api/network/apply`.
+ * @param {HTMLButtonElement | null} applyBtn
+ * @returns {Promise<void>}
+ */
+async function handleApplyNetwork(applyBtn) {
+  setButtonLoading(applyBtn, true, t('applying'));
+  try {
+    await apiRequest('POST', '/api/network/apply');
+    appState.invalidateCache('interfaces');
+    appState.invalidateCache('bridges');
+    showToast(t('net_applied'), 'success');
+    await loadNetwork({ force: true });
+  } catch (err) {
+    showToast(getErrorMessage(err), 'error');
+  } finally {
+    setButtonLoading(applyBtn, false);
+  }
+}
+
+/**
+ * Sync auto-refresh button visual state (`aria-pressed` and `.is-paused`).
+ * @returns {void}
+ */
+function syncAutoRefreshUI() {
+  const btn = document.getElementById('btn-toggle-autorefresh');
+  const dot = document.getElementById('autorefresh-dot');
+  const enabled = appState.autoRefreshEnabled;
+
+  if (btn) {
+    btn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+    btn.title = enabled ? t('autorefresh_on') : t('autorefresh_off');
+  }
+  if (dot) {
+    dot.classList.toggle('is-paused', !enabled);
+  }
+}
+
+/**
+ * Bind drag-and-drop and click/keyboard behavior for `#iso-dropzone`.
+ * @returns {void}
+ */
+function setupISODropzone() {
+  const dropzone = document.getElementById('iso-dropzone');
+  const fileInput = document.getElementById('iso-file');
+  if (!dropzone) return;
+
+  dropzone.addEventListener('click', (event) => {
+    if (event.target === fileInput) return;
+    if (fileInput instanceof HTMLInputElement) {
+      fileInput.click();
+    }
+  });
+
+  dropzone.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      if (fileInput instanceof HTMLInputElement) {
+        fileInput.click();
+      }
+    }
+  });
+
+  dropzone.addEventListener('dragenter', (event) => {
+    event.preventDefault();
+    dropzone.classList.add('is-dragover');
+  });
+
+  dropzone.addEventListener('dragover', (event) => {
+    event.preventDefault();
+    dropzone.classList.add('is-dragover');
+  });
+
+  dropzone.addEventListener('dragleave', (event) => {
+    if (event.target === dropzone) {
+      dropzone.classList.remove('is-dragover');
+    }
+  });
+
+  dropzone.addEventListener('drop', (event) => {
+    event.preventDefault();
+    dropzone.classList.remove('is-dragover');
+
+    const files = event.dataTransfer?.files;
+    if (!files || files.length === 0) return;
+
+    const droppedFile = files[0];
+    if (fileInput instanceof HTMLInputElement && typeof DataTransfer !== 'undefined') {
+      try {
+        const transfer = new DataTransfer();
+        transfer.items.add(droppedFile);
+        fileInput.files = transfer.files;
+      } catch {
+        // Some environments disallow programmatic assignment to input.files; pendingISOFile still holds it
+      }
+    }
+    setSelectedISOFile(droppedFile);
+  });
+}
+
+/**
+ * Register global delegated event listeners on `document`.
+ * @returns {void}
+ */
+function registerGlobalListeners() {
+  document.addEventListener('click', (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+
+    // 1. Toast dismiss
+    const toastClose = target.closest('[data-dismiss-toast]');
+    if (toastClose) {
+      toastClose.closest('.toast')?.remove();
+      return;
+    }
+
+    // 2. Modal close buttons
+    const closeBtn = target.closest('[data-close-modal]');
+    if (closeBtn instanceof HTMLElement) {
+      const modalId = closeBtn.dataset.closeModal;
+      if (modalId) closeModal(modalId);
+      return;
+    }
+
+    // 3. Backdrop click closes open modal
+    if (target.classList.contains('modal') && target.id) {
+      closeModal(target.id);
+      return;
+    }
+
+    // 4. Sidebar navigation
+    const navItem = target.closest('.nav-item[data-view]');
+    if (navItem instanceof HTMLElement) {
+      event.preventDefault();
+      const view = navItem.dataset.view;
+      if (view) void switchView(view);
+      return;
+    }
+
+    // 5. Language selector
+    const langBtn = target.closest('#lang-selector button[data-lang]');
+    if (langBtn instanceof HTMLElement) {
+      const lang = langBtn.dataset.lang;
+      if (lang) {
+        setLang(lang);
+        void refreshAuthStatus();
+        rerenderCurrentViewFromState();
+      }
+      return;
+    }
+
+    // 6. VM preset buttons
+    const presetBtn = target.closest('[data-vm-preset]');
+    if (presetBtn instanceof HTMLElement) {
+      const preset = presetBtn.dataset.vmPreset;
+      if (preset === 'nano' || preset === 'standard' || preset === 'compute') {
+        applyVMPreset(preset);
+      }
+      return;
+    }
+
+    // 7. VM status filter pills
+    const filterBtn = target.closest('#vm-status-filters button[data-status-filter]');
+    if (filterBtn instanceof HTMLElement) {
+      const filter = filterBtn.dataset.statusFilter;
+      if (filter === 'all' || filter === 'running' || filter === 'stopped') {
+        appState.vmStatusFilter = filter;
+        document.querySelectorAll('#vm-status-filters button[data-status-filter]').forEach((elBtn) => {
+          if (elBtn instanceof HTMLElement) {
+            const active = elBtn.dataset.statusFilter === filter;
+            elBtn.classList.toggle('active', active);
+            elBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+          }
+        });
+        renderFilteredVMs();
+      }
+      return;
+    }
+
+    // 8. VM row actions
+    const vmActionBtn = target.closest('[data-vm-action][data-vmid]');
+    if (vmActionBtn instanceof HTMLButtonElement) {
+      const vmid = Number(vmActionBtn.dataset.vmid);
+      const action = vmActionBtn.dataset.vmAction || '';
+      const vmName = vmActionBtn.dataset.vmName || '';
+      if (Number.isInteger(vmid)) {
+        void handleVMAction(vmActionBtn, vmid, action, vmName);
+      }
+      return;
+    }
+
+    // 9. Container row actions
+    const ctActionBtn = target.closest('[data-ct-action][data-ctid]');
+    if (ctActionBtn instanceof HTMLButtonElement) {
+      const ctid = Number(ctActionBtn.dataset.ctid);
+      const action = ctActionBtn.dataset.ctAction || '';
+      const ctName = ctActionBtn.dataset.ctName || '';
+      if (Number.isInteger(ctid)) {
+        void handleContainerAction(ctActionBtn, ctid, action, ctName);
+      }
+      return;
+    }
+
+    // 10. ISO delete action
+    const isoDelBtn = target.closest('[data-iso-delete]');
+    if (isoDelBtn instanceof HTMLButtonElement) {
+      const filename = isoDelBtn.dataset.isoDelete || '';
+      if (filename) void handleDeleteISO(isoDelBtn, filename);
+      return;
+    }
+
+    // 11. Bridge delete action
+    const bridgeDelBtn = target.closest('[data-bridge-delete]');
+    if (bridgeDelBtn instanceof HTMLButtonElement) {
+      const bridgeName = bridgeDelBtn.dataset.bridgeDelete || '';
+      if (bridgeName) void handleDeleteBridge(bridgeDelBtn, bridgeName);
+      return;
+    }
+
+    // 12. Named static controls
+    const actionTarget = target.closest('button');
+    if (!(actionTarget instanceof HTMLButtonElement)) return;
+
+    switch (actionTarget.id) {
+      case 'btn-close-community-banner':
+        document.getElementById('community-banner')?.classList.add('is-hidden');
+        break;
+      case 'btn-auth-settings':
+        openAuthModal(false);
+        break;
+      case 'btn-save-auth': {
+        const keyInput = document.getElementById('auth-api-key');
+        const tokenVal = keyInput instanceof HTMLInputElement ? keyInput.value : '';
+        try {
+          setApiToken(tokenVal);
+          showToast(t(tokenVal.trim() ? 'auth_saved' : 'auth_cleared'), 'success');
+          closeModal('modal-auth');
+          appState.invalidateCache();
+          void refreshAuthStatus();
+          void refreshCurrentView({ force: true });
+        } catch (err) {
+          showToast(getErrorMessage(err), 'error');
+        }
+        break;
+      }
+      case 'btn-clear-auth': {
+        clearApiToken();
+        const keyInput = document.getElementById('auth-api-key');
+        if (keyInput instanceof HTMLInputElement) keyInput.value = '';
+        showToast(t('auth_cleared'), 'info');
+        closeModal('modal-auth');
+        appState.invalidateCache();
+        void refreshAuthStatus();
+        break;
+      }
+      case 'btn-toggle-autorefresh':
+        appState.toggleAutoRefresh();
+        syncAutoRefreshUI();
+        break;
+      case 'btn-refresh-view':
+        appState.invalidateCache();
+        void refreshCurrentView({ force: true });
+        break;
+      case 'btn-show-create-vm':
+        void openCreateVMModal();
+        break;
+      case 'btn-confirm-create-vm':
+        void handleCreateVM(actionTarget);
+        break;
+      case 'btn-confirm-edit-vm':
+        void handleUpdateVM(actionTarget);
+        break;
+      case 'btn-show-create-ct':
+        void openCreateContainerModal();
+        break;
+      case 'btn-confirm-create-ct':
+        void handleCreateContainer(actionTarget);
+        break;
+      case 'btn-show-upload-iso':
+        openUploadISOModal();
+        break;
+      case 'btn-do-upload':
+        void handleUploadISO(actionTarget);
+        break;
+      case 'btn-show-create-bridge':
+        void openCreateBridgeModal();
+        break;
+      case 'btn-confirm-create-bridge':
+        void handleCreateBridge(actionTarget);
+        break;
+      case 'btn-apply-network':
+        void handleApplyNetwork(actionTarget);
+        break;
+      case 'btn-confirm-accept':
+        resolveConfirmModal(true);
+        break;
+      case 'btn-cancel-confirm':
+        resolveConfirmModal(false);
+        break;
+    }
+  });
+
+  // Live VM search input without re-fetching backend
+  document.addEventListener('input', (event) => {
+    const target = event.target;
+    if (target instanceof HTMLInputElement && target.id === 'vm-search-input') {
+      appState.vmSearch = target.value;
+      renderFilteredVMs();
+    }
+  });
+
+  // ISO file input selection change
+  document.addEventListener('change', (event) => {
+    const target = event.target;
+    if (target instanceof HTMLInputElement && target.id === 'iso-file') {
+      setSelectedISOFile(target.files?.[0] || null);
+    }
+  });
+
+  // Escape closes the topmost open modal
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    const openModals = Array.from(document.querySelectorAll('.modal:not(.is-hidden)'));
+    const topModal = openModals[openModals.length - 1];
+    if (topModal && topModal.id) {
+      closeModal(topModal.id);
+    }
+  });
+
+  setupISODropzone();
+}
+
+/**
+ * Bootstrap application state, auth indicator, views, and 5s auto-refresh loop.
+ * @returns {Promise<void>}
+ */
+async function initApp() {
+  setUnauthorizedHandler(() => {
+    void refreshAuthStatus();
+    showToast(t('auth_required_prompt'), 'warning');
+    openAuthModal(true);
+  });
+
+  applyTranslations();
+  syncAutoRefreshUI();
+  registerGlobalListeners();
+
+  await refreshAuthStatus();
+  await switchView('dashboard');
+
+  appState.startAutoRefresh(async () => {
+    await refreshCurrentView({ force: true, silent: true });
+  });
+}
+
+window.addEventListener('error', (event) => {
+  if (event.error && isAbortError(event.error)) return;
+  showToast(event.message || t('error_generic'), 'error');
 });
 
-// Init
+window.addEventListener('unhandledrejection', (event) => {
+  if (isAbortError(event.reason)) {
+    event.preventDefault();
+    return;
+  }
+  if (event.reason instanceof ApiError && event.reason.status === 401) {
+    return;
+  }
+  showToast(getErrorMessage(event.reason), 'error');
+});
+
 window.addEventListener('DOMContentLoaded', () => {
-    initApp();
-    switchView('dashboard');
+  void initApp();
 });

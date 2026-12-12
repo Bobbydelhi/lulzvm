@@ -16,3 +16,7 @@ state.json
 *.img
 *.raw
 security.py
+
+# AI Agents Orchestration (Local Only)
+.antigravity/
+.claude/

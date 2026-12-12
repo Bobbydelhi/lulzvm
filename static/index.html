@@ -4,6 +4,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@novnc/novnc@1.5.0/; style-src 'self'; img-src 'self' data:; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>lulzVM — Open Source Hypervisor Platform</title>
   <meta name="description"
     content="lulzVM — Lightweight open-source hypervisor management platform. Spin up and manage QEMU/KVM virtual machines and LXC containers directly from your browser.">
@@ -35,182 +37,600 @@
 
 <body>
   <div id="app">
-    <!-- Main Dashboard -->
-    <div id="main-screen" style="display:flex">
-      <nav class="sidebar">
-        <h1 class="brand">
-          <img src="/logo.png" alt="lulzVM Logo" class="brand-logo">
-          <span>lulzVM</span>
-        </h1>
+    <div id="main-screen">
+      <aside class="sidebar" aria-label="Primary Navigation">
+        <div class="sidebar-header">
+          <h1 class="brand">
+            <img src="/logo.png" alt="lulzVM Logo" class="brand-logo">
+            <span class="brand-name">lulzVM</span>
+            <span class="brand-version">v2.0</span>
+          </h1>
+        </div>
 
-        <a href="#" class="nav-item active" data-view="dashboard" data-i18n="dashboard">Dashboard</a>
-        <a href="#" class="nav-item" data-view="vms" data-i18n="vms">Virtual Machines</a>
-        <a href="#" class="nav-item" data-view="containers" data-i18n="containers">Containers</a>
-        <a href="#" class="nav-item" data-view="storage" data-i18n="storage">Storage</a>
-        <a href="#" class="nav-item" data-view="network" data-i18n="network">Network</a>
+        <nav class="sidebar-nav" aria-label="Hypervisor Views">
+          <a href="#dashboard" class="nav-item active" data-view="dashboard">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="7" height="9" rx="1.5"></rect>
+              <rect x="14" y="3" width="7" height="5" rx="1.5"></rect>
+              <rect x="14" y="12" width="7" height="9" rx="1.5"></rect>
+              <rect x="3" y="16" width="7" height="5" rx="1.5"></rect>
+            </svg>
+            <span data-i18n="dashboard">Dashboard</span>
+          </a>
+
+          <a href="#vms" class="nav-item" data-view="vms">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2" y="3" width="20" height="14" rx="2"></rect>
+              <path d="M8 21h8"></path>
+              <path d="M12 17v4"></path>
+            </svg>
+            <span data-i18n="vms">Virtual Machines</span>
+          </a>
+
+          <a href="#containers" class="nav-item" data-view="containers">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"></path>
+              <path d="m3.3 7 8.7 5 8.7-5"></path>
+              <path d="M12 22V12"></path>
+            </svg>
+            <span data-i18n="containers">Containers</span>
+          </a>
+
+          <a href="#storage" class="nav-item" data-view="storage">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+              <path d="M3 5v14a9 3 0 0 0 18 0V5"></path>
+              <path d="M3 12a9 3 0 0 0 18 0"></path>
+            </svg>
+            <span data-i18n="storage">Storage</span>
+          </a>
+
+          <a href="#network" class="nav-item" data-view="network">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="9" y="2" width="6" height="6" rx="1"></rect>
+              <rect x="2" y="16" width="6" height="6" rx="1"></rect>
+              <rect x="16" y="16" width="6" height="6" rx="1"></rect>
+              <path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"></path>
+              <path d="M12 8v4"></path>
+            </svg>
+            <span data-i18n="network">Network</span>
+          </a>
+        </nav>
 
         <div class="nav-spacer"></div>
 
-        <!-- Language Switcher -->
-        <div id="lang-selector" class="lang-selector">
-          <button id="btn-lang-en" data-lang="en" onclick="setLang('en')" class="active">EN</button>
-          <button id="btn-lang-es" data-lang="es" onclick="setLang('es')">ES</button>
+        <div class="sidebar-footer">
+          <button type="button" id="btn-auth-settings" class="auth-status-btn">
+            <span id="auth-status-indicator" class="status-dot" aria-hidden="true"></span>
+            <span id="auth-status-label" class="auth-status-label">API Auth</span>
+          </button>
+
+          <div id="lang-selector" class="lang-selector" role="group" aria-label="Language switcher">
+            <button type="button" id="btn-lang-en" data-lang="en" class="active">EN</button>
+            <button type="button" id="btn-lang-es" data-lang="es">ES</button>
+          </div>
         </div>
-      </nav>
+      </aside>
 
       <main class="content">
-        <!-- Community Banner -->
-        <div id="community-banner" class="community-banner">
-          <span id="community-msg" data-i18n="community_msg">lulzVM is open source — feel free to contribute, modify and
-            improve it. Together we build something powerful.</span>
-          <a href="https://github.com/Bobbydelhi/lulzvm" target="_blank" id="community-link"
-            data-i18n="community_link">Contribute on GitHub</a>
-          <button id="btn-close-community-banner" onclick="this.parentElement.style.display='none'"
-            class="banner-close">✕</button>
-        </div>
-
-        <div id="view-dashboard" class="view">
-          <h2 data-i18n="node_overview">Node Overview</h2>
-          <div class="stats-grid" id="node-stats"></div>
-          <h2 data-i18n="vms">Virtual Machines</h2>
-          <div id="vm-table-container"></div>
-        </div>
-
-        <div id="view-vms" class="view" style="display:none">
-          <div class="view-header">
-            <h2 data-i18n="vms">Virtual Machines</h2>
-            <button id="btn-show-create-vm" class="btn-primary" onclick="showCreateVMModal()" data-i18n="create_vm">+
-              Create VM</button>
+        <header class="topbar">
+          <div class="topbar-left">
+            <h2 id="topbar-view-title" class="topbar-title" data-i18n="dashboard">Dashboard</h2>
+            <span id="topbar-host-badge" class="host-badge">node: local</span>
           </div>
-          <div id="vms-list"></div>
-        </div>
-
-        <div id="view-containers" class="view" style="display:none">
-          <h2 data-i18n="containers">Containers</h2>
-          <div id="containers-list"></div>
-        </div>
-
-        <div id="view-storage" class="view" style="display:none">
-          <div class="view-header">
-            <h2 data-i18n="storage_pools">Storage Pools</h2>
-            <button id="btn-show-upload-iso" class="btn-primary" onclick="showUploadISOModal()"
-              data-i18n="upload_iso">Upload ISO</button>
+          <div class="topbar-actions">
+            <button type="button" id="btn-toggle-autorefresh" class="btn-sm btn-ghost" aria-pressed="true">
+              <span id="autorefresh-dot" class="pulse-dot" aria-hidden="true"></span>
+              <span data-i18n="auto_refresh">Auto-refresh</span>
+            </button>
+            <button type="button" id="btn-refresh-view" class="btn-sm">
+              <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path>
+                <path d="M21 3v5h-5"></path>
+                <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path>
+                <path d="M8 16H3v5"></path>
+              </svg>
+              <span data-i18n="refresh">Refresh</span>
+            </button>
           </div>
-          <div id="storage-list"></div>
-          <h2 style="margin-top: 2rem" data-i18n="available_isos">Available ISOs</h2>
-          <div id="iso-list" class="stats-grid"></div>
-        </div>
+        </header>
 
-        <div id="view-network" class="view" style="display:none">
-          <div class="view-header">
-            <h2 data-i18n="net_config">Network Configuration</h2>
-            <button id="btn-apply-network" class="btn-primary" onclick="applyNetwork()" data-i18n="apply_changes">Apply
-              Changes</button>
+        <div class="content-body">
+          <!-- Community Banner -->
+          <div id="community-banner" class="community-banner">
+            <span id="community-msg" data-i18n="community_msg">lulzVM is open source — feel free to contribute, modify
+              and improve it. Together we build something powerful.</span>
+            <a href="https://github.com/Bobbydelhi/lulzvm" target="_blank" rel="noopener noreferrer" id="community-link"
+              data-i18n="community_link">Contribute on GitHub</a>
+            <button type="button" id="btn-close-community-banner" class="banner-close"
+              aria-label="Close banner">✕</button>
           </div>
-          <h3 data-i18n="phys_ifaces" style="margin-bottom:.5rem">Physical Interfaces</h3>
-          <div id="interfaces-list"></div>
-          <h3 data-i18n="linux_bridges" style="margin-top:2rem; margin-bottom:.5rem">Linux Bridges</h3>
-          <div id="bridges-list"></div>
-          <button id="btn-show-create-bridge" class="btn-sm btn-accent" style="margin-top:1rem"
-            onclick="showCreateBridgeModal()" data-i18n="create_bridge">+ Create Bridge</button>
+
+          <!-- Dashboard View -->
+          <section id="view-dashboard" class="view" aria-labelledby="topbar-view-title">
+            <div id="summary-strip" class="summary-strip"></div>
+
+            <div class="section-header">
+              <h3 class="section-title" data-i18n="node_overview">Node Overview</h3>
+            </div>
+            <div class="stats-grid" id="node-stats"></div>
+
+            <div class="section-header">
+              <h3 class="section-title" data-i18n="vms">Virtual Machines</h3>
+            </div>
+            <div id="vm-table-container" class="table-container"></div>
+          </section>
+
+          <!-- Virtual Machines View -->
+          <section id="view-vms" class="view is-hidden">
+            <div class="view-header">
+              <h2 data-i18n="vms">Virtual Machines</h2>
+              <button type="button" id="btn-show-create-vm" class="btn-primary">
+                <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 5v14"></path>
+                  <path d="M5 12h14"></path>
+                </svg>
+                <span data-i18n="create_vm">Create VM</span>
+              </button>
+            </div>
+
+            <div class="view-toolbar">
+              <div class="search-box">
+                <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="11" cy="11" r="8"></circle>
+                  <path d="m21 21-4.3-4.3"></path>
+                </svg>
+                <input id="vm-search-input" class="search-input" type="search" data-i18n-ph="search_vms"
+                  placeholder="Search VMs by name or ID..." autocomplete="off">
+              </div>
+
+              <div id="vm-status-filters" class="filter-pills" role="group" aria-label="VM status filters">
+                <button type="button" class="filter-pill active" data-status-filter="all"
+                  data-i18n="filter_all">All</button>
+                <button type="button" class="filter-pill" data-status-filter="running"
+                  data-i18n="filter_running">Running</button>
+                <button type="button" class="filter-pill" data-status-filter="stopped"
+                  data-i18n="filter_stopped">Stopped</button>
+              </div>
+            </div>
+
+            <div id="vms-list" class="table-container"></div>
+          </section>
+
+          <!-- Containers View -->
+          <section id="view-containers" class="view is-hidden">
+            <div class="view-header">
+              <h2 data-i18n="containers">Containers</h2>
+              <button type="button" id="btn-show-create-ct" class="btn-primary">
+                <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 5v14"></path>
+                  <path d="M5 12h14"></path>
+                </svg>
+                <span data-i18n="create_ct">Create Container</span>
+              </button>
+            </div>
+            <div id="containers-list" class="table-container"></div>
+          </section>
+
+          <!-- Storage View -->
+          <section id="view-storage" class="view is-hidden">
+            <div class="view-header">
+              <h2 data-i18n="storage_pools">Storage Pools</h2>
+              <button type="button" id="btn-show-upload-iso" class="btn-primary">
+                <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="17 8 12 3 7 8"></polyline>
+                  <line x1="12" y1="3" x2="12" y2="15"></line>
+                </svg>
+                <span data-i18n="upload_iso">Upload ISO</span>
+              </button>
+            </div>
+            <div id="storage-list" class="storage-grid"></div>
+
+            <div class="section-header section-spacing">
+              <h3 class="section-title" data-i18n="available_isos">Available ISOs</h3>
+            </div>
+            <div id="iso-list" class="stats-grid"></div>
+          </section>
+
+          <!-- Network View -->
+          <section id="view-network" class="view is-hidden">
+            <div class="view-header">
+              <h2 data-i18n="net_config">Network Configuration</h2>
+              <button type="button" id="btn-apply-network" class="btn-primary">
+                <span data-i18n="apply_changes">Apply Changes</span>
+              </button>
+            </div>
+
+            <div class="section-header">
+              <h3 class="section-title" data-i18n="phys_ifaces">Physical Interfaces</h3>
+            </div>
+            <div id="interfaces-list" class="table-container"></div>
+
+            <div class="section-header section-spacing">
+              <h3 class="section-title" data-i18n="linux_bridges">Linux Bridges</h3>
+              <button type="button" id="btn-show-create-bridge" class="btn-sm btn-accent">
+                <span data-i18n="create_bridge">+ Create Bridge</span>
+              </button>
+            </div>
+            <div id="bridges-list" class="table-container"></div>
+          </section>
         </div>
       </main>
     </div>
   </div>
 
   <!-- Create VM Modal -->
-  <div id="modal-create-vm" class="modal" style="display:none">
-    <div class="modal-card">
-      <h3 data-i18n="create_vm_title">Create Virtual Machine</h3>
-      <label><span data-i18n="vm_id">VM ID</span><input id="new-vmid" type="number" value="100" min="100"></label>
-      <label><span data-i18n="name">Name</span><input id="new-name" type="text" data-i18n-ph="name"
-          placeholder="my-vm"></label>
-      <label><span data-i18n="memory">Memory (MB)</span><input id="new-mem" type="number" value="512" min="32"></label>
-      <label><span data-i18n="cores">CPU Cores</span><input id="new-cores" type="number" value="1" min="1"></label>
-      <label><span data-i18n="disk">Disk (GB)</span><input id="new-disk" type="number" value="10" min="1"></label>
-      <label><span data-i18n="iso_opt">ISO (optional)</span><select id="new-iso-select">
-          <option value="">None</option>
-        </select></label>
+  <div id="modal-create-vm" class="modal is-hidden" role="dialog" aria-modal="true"
+    aria-labelledby="modal-create-vm-title">
+    <div class="modal-card modal-card-lg">
+      <div class="modal-header">
+        <h3 id="modal-create-vm-title" data-i18n="create_vm_title">Create Virtual Machine</h3>
+        <button type="button" class="modal-close" data-close-modal="modal-create-vm" aria-label="Close">✕</button>
+      </div>
+
+      <div class="preset-group" role="group" aria-label="VM resource presets">
+        <button type="button" class="preset-btn" data-vm-preset="nano">
+          <span class="preset-name" data-i18n="preset_nano">Nano</span>
+          <span class="preset-spec">512 MB · 1 Core · 8 GB</span>
+        </button>
+        <button type="button" class="preset-btn active" data-vm-preset="standard">
+          <span class="preset-name" data-i18n="preset_standard">Standard</span>
+          <span class="preset-spec">2048 MB · 2 Cores · 20 GB</span>
+        </button>
+        <button type="button" class="preset-btn" data-vm-preset="compute">
+          <span class="preset-name" data-i18n="preset_compute">Compute</span>
+          <span class="preset-spec">4096 MB · 4 Cores · 40 GB</span>
+        </button>
+      </div>
+
+      <div class="form-grid">
+        <label class="form-field">
+          <span data-i18n="vm_id">VM ID</span>
+          <input id="new-vmid" type="number" value="100" min="100" max="999999999" required>
+        </label>
+
+        <label class="form-field">
+          <span data-i18n="name">Name</span>
+          <input id="new-name" type="text" data-i18n-ph="name" placeholder="my-vm" maxlength="64" required>
+        </label>
+
+        <label class="form-field">
+          <span data-i18n="memory">Memory (MB)</span>
+          <input id="new-mem" type="number" value="2048" min="32" max="1048576" required>
+        </label>
+
+        <label class="form-field">
+          <span data-i18n="cores">CPU Cores</span>
+          <input id="new-cores" type="number" value="2" min="1" max="512" required>
+        </label>
+
+        <label class="form-field">
+          <span data-i18n="disk">Disk (GB)</span>
+          <input id="new-disk" type="number" value="20" min="1" max="32768" required>
+        </label>
+
+        <label class="form-field">
+          <span data-i18n="bios">BIOS</span>
+          <select id="new-bios">
+            <option value="seabios">SeaBIOS (Legacy)</option>
+            <option value="ovmf">OVMF (UEFI)</option>
+          </select>
+        </label>
+
+        <label class="form-field">
+          <span data-i18n="machine">Machine</span>
+          <select id="new-machine">
+            <option value="q35">q35 (Modern PCIe)</option>
+            <option value="pc">pc (i440FX)</option>
+          </select>
+        </label>
+
+        <label class="form-field">
+          <span data-i18n="cpu_type">CPU Type</span>
+          <select id="new-cpu-type">
+            <option value="host">host</option>
+            <option value="max">max</option>
+            <option value="kvm64">kvm64</option>
+            <option value="qemu64">qemu64</option>
+          </select>
+        </label>
+
+        <label class="form-field">
+          <span data-i18n="bridge">Network Bridge</span>
+          <select id="new-bridge-select">
+            <option value="lulzbr0">lulzbr0</option>
+          </select>
+        </label>
+
+        <label class="form-field">
+          <span data-i18n="iso_opt">ISO (optional)</span>
+          <select id="new-iso-select">
+            <option value="">None</option>
+          </select>
+        </label>
+      </div>
+
+      <label class="checkbox-field">
+        <input id="new-onboot" type="checkbox">
+        <span data-i18n="boot_on_start">Boot on Start</span>
+      </label>
+
       <div class="modal-actions">
-        <button id="btn-cancel-create-vm" onclick="closeModal('modal-create-vm')" data-i18n="cancel">Cancel</button>
-        <button id="btn-confirm-create-vm" class="btn-primary" onclick="doCreateVM()" data-i18n="create">Create</button>
+        <button type="button" id="btn-cancel-create-vm" class="btn-secondary" data-close-modal="modal-create-vm"
+          data-i18n="cancel">Cancel</button>
+        <button type="button" id="btn-confirm-create-vm" class="btn-primary" data-i18n="create">Create</button>
       </div>
     </div>
   </div>
 
   <!-- Edit VM Modal -->
-  <div id="modal-edit-vm" class="modal" style="display:none">
+  <div id="modal-edit-vm" class="modal is-hidden" role="dialog" aria-modal="true"
+    aria-labelledby="modal-edit-vm-title">
     <div class="modal-card">
-      <h3 data-i18n="edit_vm_title">Edit Virtual Machine</h3>
+      <div class="modal-header">
+        <h3 id="modal-edit-vm-title" data-i18n="edit_vm_title">Edit Virtual Machine</h3>
+        <button type="button" class="modal-close" data-close-modal="modal-edit-vm" aria-label="Close">✕</button>
+      </div>
+
       <input type="hidden" id="edit-vmid">
-      <label><span data-i18n="name">Name</span><input id="edit-name" type="text"></label>
-      <label><span data-i18n="memory">Memory (MB)</span><input id="edit-mem" type="number" min="32"></label>
-      <label><span data-i18n="cores">CPU Cores</span><input id="edit-cores" type="number" min="1"></label>
-      <label><span data-i18n="iso_opt">ISO</span><select id="edit-iso-select">
-          <option value="">None</option>
-        </select></label>
-      <label><span data-i18n="boot_on_start">Boot on Start</span><input id="edit-onboot" type="checkbox"></label>
+
+      <div class="form-grid">
+        <label class="form-field form-field-full">
+          <span data-i18n="name">Name</span>
+          <input id="edit-name" type="text" maxlength="64" required>
+        </label>
+
+        <label class="form-field">
+          <span data-i18n="memory">Memory (MB)</span>
+          <input id="edit-mem" type="number" min="32" max="1048576" required>
+        </label>
+
+        <label class="form-field">
+          <span data-i18n="cores">CPU Cores</span>
+          <input id="edit-cores" type="number" min="1" max="512" required>
+        </label>
+
+        <label class="form-field form-field-full">
+          <span data-i18n="iso_opt">ISO</span>
+          <select id="edit-iso-select">
+            <option value="">None</option>
+          </select>
+        </label>
+      </div>
+
+      <label class="checkbox-field">
+        <input id="edit-onboot" type="checkbox">
+        <span data-i18n="boot_on_start">Boot on Start</span>
+      </label>
+
       <div class="modal-actions">
-        <button id="btn-cancel-edit-vm" onclick="closeModal('modal-edit-vm')" data-i18n="cancel">Cancel</button>
-        <button id="btn-confirm-edit-vm" class="btn-primary" onclick="doUpdateVM()" data-i18n="save">Save
-          Changes</button>
+        <button type="button" id="btn-cancel-edit-vm" class="btn-secondary" data-close-modal="modal-edit-vm"
+          data-i18n="cancel">Cancel</button>
+        <button type="button" id="btn-confirm-edit-vm" class="btn-primary" data-i18n="save">Save Changes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Create Container Modal -->
+  <div id="modal-create-ct" class="modal is-hidden" role="dialog" aria-modal="true"
+    aria-labelledby="modal-create-ct-title">
+    <div class="modal-card modal-card-lg">
+      <div class="modal-header">
+        <h3 id="modal-create-ct-title" data-i18n="create_ct_title">Create LXC Container</h3>
+        <button type="button" class="modal-close" data-close-modal="modal-create-ct" aria-label="Close">✕</button>
+      </div>
+
+      <div class="form-grid">
+        <label class="form-field">
+          <span data-i18n="ct_id">Container ID</span>
+          <input id="new-ctid" type="number" value="200" min="100" max="999999999" required>
+        </label>
+
+        <label class="form-field">
+          <span data-i18n="name">Name</span>
+          <input id="new-ct-name" type="text" placeholder="my-ct" maxlength="64" required>
+        </label>
+
+        <label class="form-field form-field-full">
+          <span data-i18n="ct_template">Template</span>
+          <input id="new-ct-template" type="text" value="alpine-3.20" list="ct-template-list"
+            placeholder="alpine-3.20" maxlength="128" required>
+          <datalist id="ct-template-list">
+            <option value="alpine-3.20"></option>
+            <option value="debian-12-standard"></option>
+            <option value="ubuntu-24.04-standard"></option>
+          </datalist>
+        </label>
+
+        <label class="form-field">
+          <span data-i18n="memory">Memory (MB)</span>
+          <input id="new-ct-mem" type="number" value="512" min="32" max="1048576" required>
+        </label>
+
+        <label class="form-field">
+          <span data-i18n="cores">CPU Cores</span>
+          <input id="new-ct-cores" type="number" value="1" min="1" max="512" required>
+        </label>
+
+        <label class="form-field">
+          <span data-i18n="ct_rootfs">RootFS (GB)</span>
+          <input id="new-ct-rootfs" type="number" value="8" min="1" max="32768" required>
+        </label>
+
+        <label class="form-field">
+          <span data-i18n="bridge">Network Bridge</span>
+          <select id="new-ct-bridge">
+            <option value="lulzbr0">lulzbr0</option>
+          </select>
+        </label>
+
+        <label class="form-field form-field-full">
+          <span data-i18n="ct_ip">IPv4 / CIDR</span>
+          <input id="new-ct-ip" type="text" value="dhcp" placeholder="dhcp or 192.168.1.50/24">
+        </label>
+      </div>
+
+      <div class="checkbox-row">
+        <label class="checkbox-field">
+          <input id="new-ct-unprivileged" type="checkbox" checked>
+          <span data-i18n="ct_unprivileged">Unprivileged</span>
+        </label>
+        <label class="checkbox-field">
+          <input id="new-ct-autostart" type="checkbox">
+          <span data-i18n="boot_on_start">Boot on Start</span>
+        </label>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" id="btn-cancel-create-ct" class="btn-secondary" data-close-modal="modal-create-ct"
+          data-i18n="cancel">Cancel</button>
+        <button type="button" id="btn-confirm-create-ct" class="btn-primary" data-i18n="create">Create</button>
       </div>
     </div>
   </div>
 
   <!-- Upload ISO Modal -->
-  <div id="modal-upload-iso" class="modal" style="display:none">
+  <div id="modal-upload-iso" class="modal is-hidden" role="dialog" aria-modal="true"
+    aria-labelledby="modal-upload-iso-title">
     <div class="modal-card">
-      <h3 data-i18n="upload_iso_title">Upload ISO File</h3>
-      <label><span data-i18n="iso_select">Select .iso file</span><input id="iso-file" type="file" accept=".iso"></label>
-      <div id="upload-progress"
-        style="display:none; width: 100%; background: var(--bg3); border-radius: 4px; margin-top: 1rem; overflow: hidden;">
-        <div id="upload-progress-bar" style="width: 0%; height: 8px; background: var(--accent); transition: width 0.3s">
-        </div>
+      <div class="modal-header">
+        <h3 id="modal-upload-iso-title" data-i18n="upload_iso_title">Upload ISO File</h3>
+        <button type="button" class="modal-close" data-close-modal="modal-upload-iso" aria-label="Close">✕</button>
       </div>
+
+      <div id="iso-dropzone" class="dropzone" tabindex="0">
+        <svg class="dropzone-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="17 8 12 3 7 8"></polyline>
+          <line x1="12" y1="3" x2="12" y2="15"></line>
+        </svg>
+        <p class="dropzone-title" data-i18n="iso_select">Drag and drop an .iso file here or browse</p>
+        <input id="iso-file" class="dropzone-input" type="file" accept=".iso">
+        <span id="iso-selected-name" class="dropzone-file-name" data-i18n="no_file_selected">No file selected</span>
+      </div>
+
+      <div id="upload-progress" class="progress-track is-hidden">
+        <progress id="upload-progress-bar" class="progress-fill" max="100" value="0"></progress>
+      </div>
+
       <div class="modal-actions">
-        <button id="btn-cancel-upload-iso" onclick="closeModal('modal-upload-iso')" data-i18n="cancel">Cancel</button>
-        <button class="btn-primary" id="btn-do-upload" onclick="doUploadISO()" data-i18n="upload">Upload</button>
+        <button type="button" id="btn-cancel-upload-iso" class="btn-secondary" data-close-modal="modal-upload-iso"
+          data-i18n="cancel">Cancel</button>
+        <button type="button" id="btn-do-upload" class="btn-primary" data-i18n="upload">Upload</button>
       </div>
     </div>
   </div>
 
   <!-- Create Bridge Modal -->
-  <div id="modal-create-bridge" class="modal" style="display:none">
+  <div id="modal-create-bridge" class="modal is-hidden" role="dialog" aria-modal="true"
+    aria-labelledby="modal-create-bridge-title">
     <div class="modal-card">
-      <h3 data-i18n="create_bridge_title">Create Linux Bridge</h3>
-      <label><span data-i18n="bridge_name">Name</span><input id="new-bridge-name" type="text" placeholder="lulzbr0"
-          value="lulzbr0"></label>
-      <label><span data-i18n="bridge_addr">CIDR Address (optional)</span><input id="new-bridge-addr" type="text"
-          placeholder="192.168.1.100/24"></label>
-      <label><span data-i18n="bridge_port">Bridge Port (Physical Interface)</span><select id="new-bridge-ports">
-          <option value="">None</option>
-        </select></label>
+      <div class="modal-header">
+        <h3 id="modal-create-bridge-title" data-i18n="create_bridge_title">Create Linux Bridge</h3>
+        <button type="button" class="modal-close" data-close-modal="modal-create-bridge" aria-label="Close">✕</button>
+      </div>
+
+      <div class="form-grid">
+        <label class="form-field form-field-full">
+          <span data-i18n="bridge_name">Name</span>
+          <input id="new-bridge-name" type="text" placeholder="lulzbr0" value="lulzbr0" maxlength="15" required>
+        </label>
+
+        <label class="form-field form-field-full">
+          <span data-i18n="bridge_addr">CIDR Address (optional)</span>
+          <input id="new-bridge-addr" type="text" placeholder="192.168.1.100/24">
+        </label>
+
+        <label class="form-field form-field-full">
+          <span data-i18n="bridge_port">Bridge Port (Physical Interface)</span>
+          <select id="new-bridge-ports">
+            <option value="">None</option>
+          </select>
+        </label>
+      </div>
+
       <div class="modal-actions">
-        <button id="btn-cancel-create-bridge" onclick="closeModal('modal-create-bridge')"
+        <button type="button" id="btn-cancel-create-bridge" class="btn-secondary" data-close-modal="modal-create-bridge"
           data-i18n="cancel">Cancel</button>
-        <button id="btn-confirm-create-bridge" class="btn-primary" onclick="doCreateBridge()"
-          data-i18n="create">Create</button>
+        <button type="button" id="btn-confirm-create-bridge" class="btn-primary" data-i18n="create">Create</button>
       </div>
     </div>
   </div>
 
-  <div id="modal-console" class="modal" style="display:none">
-    <div class="modal-card" style="width: 820px; padding: 1rem;">
-      <div style="display:flex; justify-content: space-between; align-items: center; margin-bottom: 1rem">
-        <h3 id="console-title" style="margin:0">Console</h3>
-        <button id="btn-close-console" onclick="closeModal('modal-console')"
-          style="background:none; border:none; color:var(--text2); cursor:pointer">✕ <span
-            data-i18n="close">Close</span></button>
+  <!-- VNC Console Modal -->
+  <div id="modal-console" class="modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="console-title">
+    <div class="modal-card modal-card-wide">
+      <div class="modal-header">
+        <h3 id="console-title">Console</h3>
+        <button type="button" id="btn-close-console" class="btn-sm btn-ghost" data-close-modal="modal-console">
+          <span>✕</span>
+          <span data-i18n="close">Close</span>
+        </button>
       </div>
-      <div id="noVNC_container"
-        style="width: 100%; height: 500px; background: #000; display: flex; align-items: center; justify-content: center; color: #fff;">
-        <p data-i18n="vnc_loading">Starting VNC session...</p>
+      <div id="noVNC_container" class="console-viewport">
+        <p class="console-placeholder" data-i18n="vnc_loading">Starting VNC session...</p>
       </div>
     </div>
   </div>
 
-  <script src="/app.js?v=4"></script>
+  <!-- API Auth Modal -->
+  <div id="modal-auth" class="modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="modal-auth-title">
+    <div class="modal-card modal-card-sm">
+      <div class="modal-header">
+        <h3 id="modal-auth-title" data-i18n="auth_title">API Authentication</h3>
+        <button type="button" class="modal-close" data-close-modal="modal-auth" aria-label="Close">✕</button>
+      </div>
+
+      <label class="form-field form-field-full">
+        <span data-i18n="auth_api_key">API Key</span>
+        <input id="auth-api-key" type="password" autocomplete="off" placeholder="X-API-Key token...">
+      </label>
+
+      <div class="modal-actions modal-actions-split">
+        <button type="button" id="btn-clear-auth" class="btn-sm btn-red" data-i18n="clear">Clear</button>
+        <div class="modal-actions-group">
+          <button type="button" id="btn-cancel-auth" class="btn-secondary" data-close-modal="modal-auth"
+            data-i18n="cancel">Cancel</button>
+          <button type="button" id="btn-save-auth" class="btn-primary" data-i18n="save">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm Action Modal -->
+  <div id="modal-confirm" class="modal is-hidden" role="dialog" aria-modal="true"
+    aria-labelledby="confirm-modal-title">
+    <div class="modal-card modal-card-sm">
+      <div class="modal-header">
+        <h3 id="confirm-modal-title" data-i18n="confirm_action">Confirm Action</h3>
+        <button type="button" class="modal-close" data-close-modal="modal-confirm" aria-label="Close">✕</button>
+      </div>
+
+      <p id="confirm-modal-message" class="confirm-message"></p>
+
+      <div class="modal-actions">
+        <button type="button" id="btn-cancel-confirm" class="btn-secondary" data-close-modal="modal-confirm"
+          data-i18n="cancel">Cancel</button>
+        <button type="button" id="btn-confirm-accept" class="btn-danger-solid" data-i18n="confirm">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <script type="module" src="/app.js"></script>
 </body>
 
 </html>

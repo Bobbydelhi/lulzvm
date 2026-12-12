@@ -2,22 +2,35 @@ services:
   lulzvm:
     build: .
     container_name: lulzvm
-    privileged: true
-    # Para desarrollo/pruebas en Windows/macOS (evita el "error cargando la web"):
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_ADMIN
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=256m
+      - /run/lulzvm:rw,nosuid,nodev,size=64m
+      - /var/log/lulzvm:rw,nosuid,nodev,size=128m
+    # For macOS/Windows development or isolated testing:
     ports:
       - "8006:8006"
-    # Para producción en Linux (descomenta la línea de abajo y comenta 'ports'):
+    # For Linux bare-metal L2 bridge production, comment 'ports' and uncomment:
     # network_mode: "host"
     devices:
       - /dev/kvm:/dev/kvm
+      - /dev/net/tun:/dev/net/tun
     volumes:
       - lulzvm_data:/var/lib/lulzvm
       - lulzvm_config:/etc/lulzvm
       - lulzvm_lxc:/var/lib/lxc
+    environment:
+      LULZVM_API_KEY: ${LULZVM_API_KEY:-}
+      LULZVM_AUTH_REQUIRED: ${LULZVM_AUTH_REQUIRED:-false}
+      LULZVM_STRICT_HYPERVISOR: ${LULZVM_STRICT_HYPERVISOR:-false}
+      LULZVM_LOG_LEVEL: ${LULZVM_LOG_LEVEL:-INFO}
     restart: unless-stopped
-    cap_add:
-      - NET_ADMIN
-      - SYS_ADMIN
 
 volumes:
   lulzvm_data:
