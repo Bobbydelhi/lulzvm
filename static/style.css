@@ -1602,3 +1602,57 @@ progress.progress-fill::-moz-progress-bar {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ===== Flat / utilitarian theme (overrides) ===== */
+:root {
+  --bg: #16181d;
+  --bg-elevated: #1b1e24;
+  --bg-surface: #1b1e24;
+  --bg-surface-solid: #1b1e24;
+  --bg-subtle: rgba(255, 255, 255, 0.04);
+  --bg-input: #121418;
+  --border: #2a2e36;
+  --border-strong: #3a3f49;
+  --text: #e6e8eb;
+  --text2: #a0a6b0;
+  --text3: #737a86;
+  --accent: #4c8dff;
+  --accent-hover: #3b7be8;
+  --accent-cyan: #4c8dff;
+  --accent-soft: rgba(76, 141, 255, 0.12);
+  --green: #3fb27f;
+  --yellow: #d9a441;
+  --red: #e5534b;
+  --radius-sm: 3px;
+  --radius: 4px;
+  --radius-lg: 6px;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --shadow-sm: none;
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  --glass-highlight: inset 0 0 0 0 transparent;
+}
+body { background-image: none; }
+*, *::before, *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.community-banner, .brand-version { display: none !important; }
+[class*="card"], [class*="panel"], .modal, .toast, .kpi, .stat {
+  box-shadow: none;
+}
+[class*="card"]:hover { transform: none; box-shadow: none; border-color: var(--border-strong); }
+/* labels: sentence case, no tracking */
+[class*="label"], [class*="title"], th, h3, h4, .section-title {
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+}
+/* numbers: regular sans instead of chunky mono */
+[class*="value"] { font-family: var(--font); font-weight: 600; letter-spacing: 0; }
+/* flat buttons, bars and pills */
+.btn-primary, .btn-danger, .btn-success { background-image: none !important; box-shadow: none !important; }
+.btn-primary { background: var(--accent); }
+.btn-danger { background: var(--red); }
+[class*="bar"], [class*="fill"], [class*="progress"] { border-radius: 2px !important; background-image: none; }
+[class*="badge"], [class*="pill"], [class*="chip"], [class*="status"] { border-radius: 3px !important; text-transform: none !important; letter-spacing: 0 !important; }
+.status-dot, [class*="dot"] { box-shadow: none !important; animation: none !important; }
+.nav-item.active, .nav-link.active, [class*="nav"].active { background-image: none !important; background: var(--bg-subtle); box-shadow: none; }
