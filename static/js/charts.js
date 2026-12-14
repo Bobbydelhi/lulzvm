@@ -95,9 +95,12 @@ export function drawLineChart(canvas, series, opts = {}) {
   ctx.stroke();
 
   if (!all.length) {
+    const msg = 'No data', cx = plot.x + plot.w / 2, cy = plot.y + plot.h / 2;
     ctx.textAlign = 'center';
+    ctx.fillStyle = cssVar(canvas, '--x-panel-bg', '#fff');
+    ctx.fillRect(cx - ctx.measureText(msg).width / 2 - 4, cy - 7, ctx.measureText(msg).width + 8, 14);
     ctx.fillStyle = text;
-    ctx.fillText('No data', plot.x + plot.w / 2, plot.y + plot.h / 2);
+    ctx.fillText(msg, cx, cy);
     return;
   }
 

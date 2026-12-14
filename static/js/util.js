@@ -6,7 +6,7 @@ export function h(tag, attrs, ...kids) {
   }
   for (const [k, v] of Object.entries(attrs || {})) {
     if (v == null || v === false) continue;
-    if (k === 'class') el.className = Array.isArray(v) ? v.filter(Boolean).join(' ') : v;
+    if (k === 'class') el.className = Array.isArray(v) ? v.flat(Infinity).filter(Boolean).join(' ') : v;
     else if (k === 'dataset') Object.assign(el.dataset, v);
     else if (k === 'text') el.textContent = v;
     else if (k.startsWith('on')) el.addEventListener(k.slice(2).toLowerCase(), v);
@@ -24,6 +24,12 @@ export function append(el, kids) {
     else el.append(k instanceof Node ? k : String(k));
   }
   return el;
+}
+
+/* .x-btn sets its own display, which beats .is-hidden, so buttons need the CSSOM too */
+export function setShown(el, shown) {
+  el.classList.toggle('is-hidden', !shown);
+  el.style.display = shown ? '' : 'none';
 }
 
 export const icon = name => h('span', { class: 'x-icon x-icon--' + name });

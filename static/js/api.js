@@ -66,11 +66,12 @@ export const api = {
   del: (path, query) => request('DELETE', path, { query }),
 };
 
-export function upload(path, file, onProgress) {
+export function upload(path, file, onProgress, signal) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open('POST', '/api' + path);
     for (const [k, v] of Object.entries(headers())) xhr.setRequestHeader(k, v);
+    if (signal) signal.addEventListener('abort', () => { xhr.abort(); reject(new ApiError(0, 'Upload cancelled')); });
     xhr.upload.onprogress = e => e.lengthComputable && onProgress && onProgress(e.loaded / e.total);
     xhr.onerror = () => reject(new ApiError(0, 'Connection failed during upload.'));
     xhr.onload = () => {

@@ -205,7 +205,7 @@ export function select(options, attrs = {}) {
 export function checkbox(label, attrs = {}) {
   const control = h('input', { type: 'checkbox', ...attrs });
   const el = h('label', { class: 'x-checkbox' }, control, h('span', label));
-  el.control = control;
+  Object.defineProperty(el, 'control', { value: control }); // label.control is a read-only DOM getter
   return el;
 }
 

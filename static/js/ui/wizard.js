@@ -18,7 +18,7 @@
  * Resolves with onFinish's result, or null if the wizard was cancelled.
  * The promise has `.win` (the window handle) once opened.
  */
-import { h } from '../util.js';
+import { h, setShown } from '../util.js';
 import { openWindow, errorBox, checkbox } from './window.js';
 
 export function openWizard({ title, steps, advanced = false, startAfter, finishText = 'Finish', onFinish }) {
@@ -38,8 +38,6 @@ export function openWizard({ title, steps, advanced = false, startAfter, finishT
   });
 
   const startBox = startAfter ? checkbox(startAfter, { id: 'wiz-start-after' }) : null;
-  if (startBox) startBox.classList.add('is-hidden');
-  pages[pages.length - 1].append(startBox);
 
   const advBox = advanced ? checkbox('Advanced', { id: 'wiz-advanced' }) : null;
   const btnBack = h('button', { id: 'btn-wiz-back', class: 'x-btn', type: 'button', onclick: () => go(prevIndex(index)) }, 'Back');
@@ -72,9 +70,8 @@ export function openWizard({ title, steps, advanced = false, startAfter, finishT
     });
     const last = index === lastIndex();
     btnBack.disabled = index === 0;
-    btnNext.classList.toggle('is-hidden', last);
-    btnFinish.classList.toggle('is-hidden', !last);
-    startBox?.classList.toggle('is-hidden', !last);
+    setShown(btnNext, !last);
+    setShown(btnFinish, last);
   }
 
   function go(target) {
@@ -88,6 +85,7 @@ export function openWizard({ title, steps, advanced = false, startAfter, finishT
     reached = Math.max(reached, index);
     render();
     steps[index].onShow?.();
+    if (index === lastIndex() && startBox) pages[index].append(startBox);
     pages[index].querySelector('input:not([readonly]), select, textarea')?.focus();
   }
 

@@ -1,115 +1,77 @@
-"""lulzVM FastAPI application factory and static frontend mount."""
-
+import asyncio
 import logging
-import sys
-from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from pathlib import Path
-
-_BACKEND_DIR = str(Path(__file__).resolve().parent)
-if _BACKEND_DIR not in sys.path:
-    sys.path.insert(0, _BACKEND_DIR)
 
 from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from app.api import auth, containers, network, nodes, storage, vms
-from app.core.config import Settings, get_settings
-from app.core.guard import RateLimiterMiddleware, SecurityHeadersMiddleware
+from app import __version__
+from app.config import Settings
+from app.errors import LulzError, lulz_error_handler, unhandled_error_handler
+from app.routers import containers, network, resources, storage, system, tasks, vms
+from app.security import SecurityHeaders
+from app.services import build_services
 
-logger = logging.getLogger("lulzvm")
-
-
-def _configure_logging(log_level: str) -> None:
-    numeric_level = getattr(logging, log_level.upper(), logging.INFO)
-    logging.basicConfig(
-        level=numeric_level,
-        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
-    )
+log = logging.getLogger("lulzvm")
+SAMPLE_INTERVAL = 10
 
 
-def _ensure_runtime_dirs(settings: Settings) -> None:
-    runtime_dirs = (
-        settings.config_dir,
-        settings.config_dir / "vms",
-        settings.config_dir / "containers",
-        settings.data_dir,
-        settings.images_dir,
-        settings.run_dir,
-        settings.log_dir,
-        settings.log_dir / "vms",
-        settings.lxc_dir,
-    )
-    for directory in runtime_dirs:
+async def _sampler(svc) -> None:
+    while True:
         try:
-            directory.mkdir(parents=True, exist_ok=True)
-        except OSError as exc:
-            logger.debug("Skipping creation of %s: %s", directory, exc)
+            await svc.resources.sample()
+        except Exception:
+            log.exception("RRD sampling failed")
+        await asyncio.sleep(SAMPLE_INTERVAL)
 
 
-def create_app() -> FastAPI:
-    """Build and configure the FastAPI application instance."""
-    settings = get_settings()
-    _configure_logging(settings.log_level)
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or Settings()
+    logging.basicConfig(level=settings.log_level.upper(), format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
+    svc = build_services(settings)
 
     @asynccontextmanager
-    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        _ensure_runtime_dirs(settings)
-        logger.info("lulzVM API started on %s:%s", settings.host, settings.port)
+    async def lifespan(_: FastAPI):
+        for directory in (settings.config_dir, settings.data_dir, settings.images_dir, settings.vm_dir, settings.run_dir):
+            try:
+                directory.mkdir(parents=True, exist_ok=True)
+            except OSError as exc:
+                log.warning("Cannot create %s: %s", directory, exc)
+        svc.tasks.load()
+        if settings.dev_fake:
+            from app.dev_fake import seed
+
+            await seed(svc)
+            log.warning("LULZVM_DEV_FAKE is on: no real VM or container will be started")
+        background = [
+            asyncio.create_task(_sampler(svc)),
+            asyncio.create_task(svc.vms.autostart()),
+            asyncio.create_task(svc.cts.autostart()),
+        ]
+        log.info("lulzVM %s ready on node %s", __version__, settings.node_name)
         yield
-        logger.info("lulzVM API shutting down")
+        for task in background:
+            task.cancel()
+        await asyncio.gather(*background, return_exceptions=True)
+        if settings.dev_fake:
+            await svc.runtime.close()
 
-    application = FastAPI(
-        title="lulzVM API",
-        version="2.0.0",
-        description="Open source QEMU/KVM & LXC hypervisor platform",
-        lifespan=lifespan,
-    )
+    app = FastAPI(title="lulzVM", version=__version__, lifespan=lifespan, redirect_slashes=False)
+    app.state.settings, app.state.svc = settings, svc
+    app.add_middleware(SecurityHeaders)
+    app.add_exception_handler(LulzError, lulz_error_handler)
+    app.add_exception_handler(Exception, unhandled_error_handler)
+    for module in (system, resources, vms, containers, tasks, storage, network):
+        app.include_router(module.router)
+    if settings.dev_fake:
+        from app.dev_fake import dev_router
 
-    application.add_middleware(
-        RateLimiterMiddleware,
-        limit_per_minute=settings.rate_limit_per_minute,
-    )
-    application.add_middleware(
-        CORSMiddleware,
-        allow_origins=settings.allowed_origins,
-        allow_credentials=False,
-        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=[
-            "Content-Type",
-            "X-API-Key",
-            "Authorization",
-            "X-Requested-With",
-        ],
-    )
-    application.add_middleware(SecurityHeadersMiddleware)
-
-    @application.get("/api/health", tags=["health"])
-    def health_check() -> dict[str, str]:
-        return {"status": "ok"}
-
-    application.include_router(auth.router, prefix="/api/auth", tags=["auth"])
-    application.include_router(nodes.router, prefix="/api/nodes", tags=["nodes"])
-    application.include_router(vms.router, prefix="/api/vms", tags=["vms"])
-    application.include_router(
-        containers.router,
-        prefix="/api/containers",
-        tags=["containers"],
-    )
-    application.include_router(storage.router, prefix="/api/storage", tags=["storage"])
-    application.include_router(network.router, prefix="/api/network", tags=["network"])
-
+        app.include_router(dev_router())
+    app.include_router(system.public)
+    app.include_router(vms.ws_router)
     if settings.static_dir.is_dir():
-        application.mount(
-            "/",
-            StaticFiles(directory=str(settings.static_dir), html=True),
-            name="static",
-        )
-    else:
-        logger.warning("Static directory not found at %s", settings.static_dir)
-
-    return application
+        app.mount("/", StaticFiles(directory=settings.static_dir, html=True), name="static")
+    return app
 
 
 app = create_app()
