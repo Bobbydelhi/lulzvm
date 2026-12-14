@@ -3,23 +3,25 @@ import { h, fmtBytes, fmtDate, pct, createPoller } from '../util.js';
 import { createGrid } from '../ui/grid.js';
 import { errorBox, confirmBox, select } from '../ui/window.js';
 import { on } from '../store.js';
-import { panel, propGrid, gauge, button, toolbar, toolbarSep } from './common.js';
+import { section, facts, button, toolbar, toolbarSep } from './common.js';
+import { metric, metrics } from './dashboard.js';
 
 function summaryTab(el, { get }) {
-  const props = propGrid([]);
-  const usage = gauge('Usage');
-  el.replaceChildren(h('div', { class: 'x-summary' }, h('div', { class: 'x-summary-col x-summary-status' }, panel('Status', props.el, usage.el))));
+  const info = facts();
+  const usage = metric('Used space');
+  el.replaceChildren(h('div', { class: 'x-dash' }, metrics(usage), section('Details', info.el)));
   const paint = () => {
     const s = get();
     if (!s) return;
-    props.update([
+    info.update([
       ['Storage', s.storage],
       ['Node', s.node],
       ['Content', s.content],
       ['Enabled', 'Yes'],
       ['Active', s.status === 'available' ? 'Yes' : 'No'],
     ]);
-    usage.set(pct(s.disk, s.maxdisk), `${pct(s.disk, s.maxdisk).toFixed(2)}% (${fmtBytes(s.disk)} of ${fmtBytes(s.maxdisk)})`);
+    const p = pct(s.disk, s.maxdisk);
+    usage.set({ percent: p, value: fmtBytes(s.disk), sub: `of ${fmtBytes(s.maxdisk)} (${p.toFixed(0)}%)` });
   };
   paint();
   return { destroy: on('resources', paint) };
@@ -72,7 +74,7 @@ function contentTab(el, { get }) {
 
 export default {
   tabs: [{ id: 'summary', label: 'Summary' }, { id: 'content', label: 'Content' }],
-  title: res => `Storage '${res.storage}' on node '${res.node}'`,
+  title: res => ({ name: res.storage, meta: `Storage on ${res.node}`, status: res.status === 'available' ? 'ok' : 'error', label: res.status }),
   actions: () => [],
   render: (tab, el, ctx) => (tab === 'content' ? contentTab(el, ctx) : summaryTab(el, ctx)),
 };

@@ -1,55 +1,72 @@
+/* top bar: logo, search, primary actions */
 .x-topbar {
   flex: 0 0 var(--x-top-h);
   height: var(--x-top-h);
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 8px;
+  gap: 10px;
+  padding: 0 16px;
   background: var(--x-top-bg);
   color: var(--x-top-fg);
   border-bottom: 1px solid var(--x-top-border);
 }
-/* the asset carries a wordmark and a light background: crop to the mark */
+/* the asset carries a wordmark on a light background: crop to the mark and seat it on a small tile */
 .x-logo {
-  height: 28px;
-  width: 30px;
+  height: 34px;
+  width: 34px;
+  padding: 4px;
   object-fit: contain;
   object-view-box: inset(22% 41% 41% 41%);
   background: #f7f8f8;
-  border-radius: var(--x-radius);
+  border: 1px solid var(--x-border);
+  border-radius: 8px;
   flex: 0 0 auto;
 }
-.x-brand { font-size: var(--x-fs-lg); font-weight: bold; letter-spacing: 0.2px; color: var(--x-top-fg); }
-.x-version { font-size: var(--x-fs-sm); color: var(--x-top-muted); margin-left: -4px; align-self: flex-end; padding-bottom: 9px; }
-.x-search { margin-left: 12px; width: 220px; }
+.x-brand { font-size: 15px; font-weight: 650; letter-spacing: -0.01em; color: var(--x-top-fg); }
+.x-version {
+  align-self: center;
+  padding: 1px 7px;
+  font-size: var(--x-fs-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--x-top-muted);
+  background: var(--x-neutral-bg);
+  border-radius: 999px;
+}
+.x-version:empty { display: none; }
+.x-search { margin-left: 20px; width: 300px; max-width: 34vw; }
 .x-topbar .x-input {
   width: 100%;
-  height: 22px;
-  background: var(--x-top-ctl);
-  border-color: var(--x-top-ctl-border);
-  color: #ffffff;
+  height: 34px;
+  padding-left: 34px;
+  background-color: var(--x-top-ctl);
+  border-color: transparent;
+  color: var(--x-top-fg);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%238d98a8' stroke-width='1.6' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='4.5'/%3E%3Cpath d='M10.5 10.5 14 14'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: 11px center;
+  background-size: 15px;
 }
+.x-topbar .x-input:hover { border-color: var(--x-border-strong); }
 .x-topbar .x-input::placeholder { color: var(--x-top-muted); }
-.x-topbar .x-input:focus { background: #ffffff; color: #000000; border-color: var(--x-accent); }
-.x-topbar .x-btn { background: var(--x-top-ctl); border-color: var(--x-top-ctl-border); color: var(--x-top-fg); }
-.x-topbar .x-btn:hover:not([disabled]):not(.is-disabled) { background: var(--x-top-ctl-hover); }
-.x-topbar .x-btn:active:not([disabled]):not(.is-disabled) { background: var(--x-top-bg); }
-.x-topbar .x-btn--flat { background: transparent; border-color: transparent; }
-.x-topbar .x-btn--flat:hover:not([disabled]):not(.is-disabled) { background: var(--x-top-ctl-hover); border-color: var(--x-top-ctl-border); }
-.x-topbar :focus-visible { outline-color: #ffffff; }
+.x-topbar .x-input:focus { background-color: var(--x-surface); color: var(--x-fg); border-color: var(--x-accent); }
+.x-topbar .x-btn { height: 34px; }
+#topbar #btn-create-vm { color: var(--x-primary-fg); background: var(--x-primary); border-color: transparent; }
+#topbar #btn-create-vm:hover:not([disabled]):not(.is-disabled) { background: var(--x-primary-hover); }
+#topbar #btn-create-vm:active:not([disabled]):not(.is-disabled) { background: var(--x-primary-active); }
+#topbar .x-btn--flat { color: var(--x-fg-2); }
 
+/* shell: flat regions separated by hairlines, only inner panels are cards */
 .x-viewport {
   flex: 1 1 0;
   min-height: 0;
   display: flex;
   flex-direction: row;
-  background: var(--x-bg);
-  padding: 4px 4px 0;
+  background: var(--x-canvas);
 }
 .x-tree-panel {
   flex: 0 0 var(--x-tree-w);
   width: var(--x-tree-w);
-  min-width: 120px;
+  min-width: 160px;
   max-width: 60vw;
 }
 .x-content {
@@ -57,33 +74,41 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  background: var(--x-panel-bg);
-  border: 1px solid var(--x-border);
+  background: var(--x-canvas);
   overflow: hidden;
 }
 .x-content > .x-tabbody { flex: 1 1 0; min-height: 0; overflow: auto; }
 
-.x-splitter { flex: 0 0 auto; background: transparent; }
-.x-splitter--v { width: 5px; cursor: col-resize; }
-.x-splitter--h { height: 5px; cursor: row-resize; margin: 0 4px; }
-.x-splitter:hover, .x-splitter.is-dragging { background: var(--x-border-light); }
+/* splitters draw a 1px line and keep a wider invisible hit area */
+.x-splitter { position: relative; flex: 0 0 auto; background: var(--x-border); z-index: 2; transition: background var(--x-dur); }
+.x-splitter::before { content: ""; position: absolute; }
+.x-splitter--v { width: 1px; cursor: col-resize; }
+.x-splitter--v::before { inset: 0 -3px; }
+.x-splitter--h { height: 1px; cursor: row-resize; }
+.x-splitter--h::before { inset: -3px 0; }
+.x-splitter:hover, .x-splitter.is-dragging { background: var(--x-accent); }
+.x-splitter:hover::after, .x-splitter.is-dragging::after { content: ""; position: absolute; background: var(--x-accent); }
+.x-splitter--v:hover::after, .x-splitter--v.is-dragging::after { inset: 0 -1px; }
+.x-splitter--h:hover::after, .x-splitter--h.is-dragging::after { inset: -1px 0; }
 
-.x-task-panel {
+.x-panel.x-task-panel {
   flex: 0 0 var(--x-task-h);
   height: var(--x-task-h);
   min-height: 60px;
-  margin: 0 4px 4px;
+  margin: 0;
   display: flex;
   flex-direction: column;
+  border: 0;
+  border-radius: 0;
 }
 .x-task-panel > .x-grid-wrap { flex: 1 1 0; min-height: 0; overflow: auto; }
-
 
 .x-toolbar > .x-btn--tree { display: none; }
 .x-btn--tree::before {
   content: "";
-  width: 12px;
+  width: 14px;
   height: 2px;
+  border-radius: 1px;
   background: currentColor;
   box-shadow: 0 -4px currentColor, 0 4px currentColor;
 }
@@ -95,5 +120,6 @@
   .x-viewport > .x-tree-panel { display: none; }
   .x-viewport.is-tree-open > .x-tree-panel { display: flex; flex: 1 1 auto; width: auto; max-width: none; }
   .x-viewport.is-tree-open > .x-content { display: none; }
-  .x-search { width: 140px; margin-left: 4px; }
+  .x-search { width: 160px; margin-left: 4px; }
+  .x-brand, .x-version { display: none; }
 }

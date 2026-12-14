@@ -3,6 +3,7 @@ import { h, icon, fmtDate, createPoller } from './util.js';
 import { store, emit, on, loadResources } from './store.js';
 import { createGrid } from './ui/grid.js';
 import { errorBox, confirmBox } from './ui/window.js';
+import { toast } from './ui/toast.js';
 
 const DESCRIPTIONS = {
   qmstart: 'VM {id} - Start', qmstop: 'VM {id} - Stop', qmshutdown: 'VM {id} - Shutdown',
@@ -58,6 +59,7 @@ let poller = null;
 let running = new Set();
 
 export function trackTask(upid) {
+  if (!tracked.has(upid)) toast(`${taskDescription(parseUpid(upid))}: started`);
   tracked.add(upid);
   if (!store.tasks.some(t => t.upid === upid)) {
     store.tasks = [parseUpid(upid), ...store.tasks];
@@ -87,7 +89,12 @@ async function pollTasks() {
   for (const t of new Set(finished)) {
     if (!tracked.delete(t.upid)) continue;
     emit('task-finished', t);
-    if (t.exitstatus !== 'OK') errorBox(`${taskDescription(t)} failed:\n${t.exitstatus}`, 'Task error');
+    if (t.exitstatus === 'OK') {
+      toast(`${taskDescription(t)}: done`, { type: 'ok' });
+    } else {
+      toast(`${taskDescription(t)}: failed`, { type: 'error' });
+      errorBox(`${taskDescription(t)} failed:\n${t.exitstatus}`, 'Task error');
+    }
   }
 }
 
@@ -161,14 +168,15 @@ export async function guestAction(res, action) {
   const kind = KIND[res.type];
   const name = `${kind} ${res.vmid} (${res.name})`;
   const questions = {
-    shutdown: `Do you really want to shutdown ${name}?`,
-    stop: `Do you really want to stop ${name}? This forces the guest off like pulling the power cable.`,
-    reboot: `Do you really want to reboot ${name}?`,
-    remove: `Are you sure you want to remove ${name}? All its disks owned by the guest will be destroyed.`,
+    shutdown: { text: `Shut down ${name}? The guest is asked to power off cleanly.`, yes: 'Shut down' },
+    stop: { text: `Stop ${name} immediately? This is like pulling the power cable and unsaved data in the guest is lost.`, yes: 'Stop now' },
+    reboot: { text: `Reboot ${name}? The guest is asked to restart.`, yes: 'Reboot' },
+    remove: { text: `Remove ${name}? The guest and all its disks are deleted permanently.`, yes: 'Remove' },
   };
   inFlight.add(key);
   try {
-    if (questions[action] && !await confirmBox(questions[action], { danger: action === 'remove' || action === 'stop', title: 'Confirm' })) return false;
+    const q = questions[action];
+    if (q && !await confirmBox(q.text, { danger: action === 'remove' || action === 'stop', title: q.yes + '?', yes: q.yes, no: 'Cancel' })) return false;
     const base = `/${API[res.type]}/${res.vmid}`;
     let result;
     if (action === 'remove') result = await api.del(base, res.type === 'qemu' ? { purge: true } : undefined);

@@ -1,63 +1,261 @@
+/*
+ * Design tokens. Light is the default; dark applies with prefers-color-scheme
+ * unless <html data-theme="light"> forces light, and always with <html data-theme="dark">.
+ * Existing --x-* names keep their meaning; the ones added for the modern skin are grouped under "added".
+ * Single accent: the blue of the logo.
+ */
 :root {
-  --x-font: Arial, "Helvetica Neue", Helvetica, sans-serif;
-  --x-fs: 12px;
-  --x-fs-lg: 13px;
-  --x-fs-sm: 11px;
-  --x-mono: "DejaVu Sans Mono", Menlo, Consolas, monospace;
+  color-scheme: light;
 
-  --x-top-bg: #2c2f33;
-  --x-top-fg: #e6e6e6;
-  --x-top-h: 36px;
-  --x-top-border: #1d1f22;
-  --x-top-muted: #9aa0a6;
-  --x-top-ctl: #3b3f44;
-  --x-top-ctl-border: #55595f;
-  --x-top-ctl-hover: #4a4f55;
+  --x-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --x-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --x-fs: 13px;
+  --x-fs-lg: 14px;
+  --x-fs-sm: 12px;
+  --x-fs-xs: 11px;      /* added */
+  --x-fs-xl: 16px;      /* added: page titles */
 
-  --x-bg: #f5f5f5;
+  /* surfaces */
+  --x-canvas: #f5f6f8;          /* added: app background behind cards */
+  --x-bg: #f5f6f8;
   --x-panel-bg: #ffffff;
-  --x-fg: #000000;
-  --x-fg-2: #333333;
-  --x-title: #15428b;
-  --x-disabled: #9a9a9a;
-  --x-border: #c4c4c4;
-  --x-border-light: #dcdcdc;
-
-  --x-accent: #1c73c2;
-  --x-accent-dark: #14599a;
-  --x-accent-fg: #ffffff;
-  --x-sel-bg: #cfe2f5;
-  --x-hover-bg: #eaf2fb;
-
-  --x-head-bg: #f0f0f0;
-  --x-head-bg-top: #fafafa;
-  --x-head-border: #c4c4c4;
-
-  --x-ok: #21a366;
-  --x-warn: #e8a200;
-  --x-crit: #d9534f;
-  --x-crit-text: #c0392b;
-  --x-muted: #6b6b6b;
-
-  --x-gauge-bg: #e3e3e3;
-  --x-gauge-ok: #4a9ddb;
-  --x-gauge-warn: #e8a200;
-  --x-gauge-crit: #d9534f;
-
-  --x-btn-bg: #f5f5f5;
-  --x-btn-hover: #e6e6e6;
-  --x-btn-active: #d8d8d8;
-  --x-btn-border-hover: #a9a9a9;
-  --x-scroll-thumb: #b5b5b5;
-  --x-scroll-track: #eeeeee;
+  --x-surface: #ffffff;         /* added: alias of panel-bg for new code */
+  --x-surface-2: #f8f9fb;       /* added: table heads, window footers, readonly fields */
+  --x-sidebar-bg: #f9fafb;      /* added: resource tree */
   --x-console-bg: #000000;
-  --x-row-alt: #f7f9fb;
 
-  --x-radius: 2px;
-  --x-row-h: 22px;
-  --x-tree-w: 260px;
+  /* text */
+  --x-fg: #172033;
+  --x-fg-2: #3a4558;
+  --x-title: #172033;
+  --x-muted: #5f6b7c;
+  --x-disabled: #9aa3b0;
+  --x-icon: #667386;            /* added */
+
+  /* lines */
+  --x-border: #dfe3ea;
+  --x-border-light: #ebeef3;
+  --x-border-strong: #c6cdd8;   /* added: inputs and secondary buttons */
+
+  /* accent */
+  --x-accent: #1b6fd0;
+  --x-accent-dark: #1459ab;
+  --x-accent-fg: #ffffff;
+  --x-accent-text: #1459ab;     /* added: links, active tab text */
+  --x-accent-soft: #e8f1fc;     /* added: tinted accent background */
+  --x-primary: #1b6fd0;         /* added: filled primary button */
+  --x-primary-hover: #1763bd;
+  --x-primary-active: #1459ab;
+  --x-primary-fg: #ffffff;
+  --x-sel-bg: #e8f1fc;
+  --x-hover-bg: #f1f4f8;
+  --x-focus-ring: #1b6fd0;      /* added */
+
+  --x-head-bg: #f8f9fb;
+  --x-head-bg-top: #f8f9fb;
+  --x-head-border: #e3e7ee;
+
+  /* semantic */
+  --x-ok: #1a9b5c;
+  --x-warn: #d99100;
+  --x-crit: #d6453d;
+  --x-crit-text: #b42a22;
+  --x-ok-bg: #e2f5ea;           /* added: chips and tinted notices */
+  --x-ok-text: #0f7545;
+  --x-warn-bg: #fdf1d6;
+  --x-warn-text: #835400;
+  --x-crit-bg: #fde9e7;
+  --x-info-bg: #e8f1fc;
+  --x-info-text: #1459ab;
+  --x-neutral-bg: #edf0f4;
+  --x-neutral-text: #4b5668;
+  --x-neutral-dot: #8d98a8;
+
+  --x-gauge-bg: #e8ebf0;
+  --x-gauge-ok: #1b6fd0;
+  --x-gauge-warn: #e0a000;
+  --x-gauge-crit: #d6453d;
+
+  /* controls */
+  --x-btn-bg: #ffffff;
+  --x-btn-hover: #f3f5f8;
+  --x-btn-active: #e9edf2;
+  --x-btn-border-hover: #aeb7c4;
+  --x-row-alt: #f8f9fb;
+  --x-scroll-thumb: #c9d0da;
+  --x-scroll-track: transparent;
+
+  /* top bar (same surface as the app, separated by a hairline) */
+  --x-top-bg: #ffffff;
+  --x-top-fg: #172033;
+  --x-top-h: 52px;
+  --x-top-border: #dfe3ea;
+  --x-top-muted: #667386;
+  --x-top-ctl: #f3f5f8;
+  --x-top-ctl-border: #dfe3ea;
+  --x-top-ctl-hover: #e9edf2;
+
+  /* geometry */
+  --x-radius: 6px;
+  --x-radius-sm: 4px;           /* added */
+  --x-radius-lg: 8px;           /* added: cards, menus */
+  --x-radius-xl: 12px;          /* added: windows */
+  --x-row-h: 36px;
+  --x-ctl-h: 32px;              /* added: inputs */
+  --x-btn-h: 30px;              /* added */
+  --x-pad: 16px;                /* added: standard content padding */
+  --x-gap: 12px;                /* added */
+  --x-tree-w: 280px;
   --x-task-h: 220px;
-  --x-focus: 1px dotted var(--x-accent-dark);
-  --x-menu-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
-  --x-win-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+
+  /* depth and motion */
+  --x-focus: 2px solid var(--x-focus-ring);
+  --x-ring: 0 0 0 3px rgba(27, 111, 208, 0.22);   /* added: focus halo for inputs */
+  --x-menu-shadow: 0 8px 24px rgba(16, 24, 40, 0.12), 0 0 0 1px rgba(16, 24, 40, 0.04);
+  --x-win-shadow: 0 16px 48px rgba(16, 24, 40, 0.18), 0 0 0 1px rgba(16, 24, 40, 0.04);
+  --x-mask-bg: rgba(16, 24, 40, 0.42);            /* added */
+  --x-dur: 120ms;                                 /* added */
+  --x-ease: cubic-bezier(0.2, 0, 0, 1);           /* added */
+}
+
+/* dark values, shared by the media query and the explicit selector */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --x-canvas: #0d1117;
+    --x-bg: #0d1117;
+    --x-panel-bg: #141a22;
+    --x-surface: #141a22;
+    --x-surface-2: #181f29;
+    --x-sidebar-bg: #11171e;
+    --x-console-bg: #000000;
+    --x-fg: #e7ebf1;
+    --x-fg-2: #c3cad5;
+    --x-title: #e7ebf1;
+    --x-muted: #8d98a8;
+    --x-disabled: #5b6574;
+    --x-icon: #8d98a8;
+    --x-border: #252d39;
+    --x-border-light: #1d2530;
+    --x-border-strong: #364151;
+    --x-accent: #4a9df0;
+    --x-accent-dark: #3b8ae0;
+    --x-accent-fg: #ffffff;
+    --x-accent-text: #6cb0f5;
+    --x-accent-soft: #14283f;
+    --x-primary: #2f7fdc;
+    --x-primary-hover: #3a8be8;
+    --x-primary-active: #2a73c9;
+    --x-primary-fg: #ffffff;
+    --x-sel-bg: #172d47;
+    --x-hover-bg: #1a222d;
+    --x-focus-ring: #6cb0f5;
+    --x-head-bg: #181f29;
+    --x-head-bg-top: #181f29;
+    --x-head-border: #252d39;
+    --x-ok: #34c077;
+    --x-warn: #e5a50f;
+    --x-crit: #ee6a62;
+    --x-crit-text: #f08882;
+    --x-ok-bg: #11301f;
+    --x-ok-text: #5fd39a;
+    --x-warn-bg: #352a0d;
+    --x-warn-text: #efc15a;
+    --x-crit-bg: #3a1815;
+    --x-info-bg: #14283f;
+    --x-info-text: #6cb0f5;
+    --x-neutral-bg: #202835;
+    --x-neutral-text: #aab4c3;
+    --x-neutral-dot: #6f7a8b;
+    --x-gauge-bg: #232c38;
+    --x-gauge-ok: #4a9df0;
+    --x-gauge-warn: #e5a50f;
+    --x-gauge-crit: #ee6a62;
+    --x-btn-bg: #1a222d;
+    --x-btn-hover: #212a37;
+    --x-btn-active: #28323f;
+    --x-btn-border-hover: #4a5668;
+    --x-row-alt: #181f29;
+    --x-scroll-thumb: #333d4b;
+    --x-top-bg: #141a22;
+    --x-top-fg: #e7ebf1;
+    --x-top-border: #252d39;
+    --x-top-muted: #8d98a8;
+    --x-top-ctl: #1a222d;
+    --x-top-ctl-border: #364151;
+    --x-top-ctl-hover: #212a37;
+    --x-ring: 0 0 0 3px rgba(108, 176, 245, 0.28);
+    --x-menu-shadow: 0 8px 24px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.04);
+    --x-win-shadow: 0 16px 48px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.05);
+    --x-mask-bg: rgba(0, 0, 0, 0.6);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --x-canvas: #0d1117;
+  --x-bg: #0d1117;
+  --x-panel-bg: #141a22;
+  --x-surface: #141a22;
+  --x-surface-2: #181f29;
+  --x-sidebar-bg: #11171e;
+  --x-console-bg: #000000;
+  --x-fg: #e7ebf1;
+  --x-fg-2: #c3cad5;
+  --x-title: #e7ebf1;
+  --x-muted: #8d98a8;
+  --x-disabled: #5b6574;
+  --x-icon: #8d98a8;
+  --x-border: #252d39;
+  --x-border-light: #1d2530;
+  --x-border-strong: #364151;
+  --x-accent: #4a9df0;
+  --x-accent-dark: #3b8ae0;
+  --x-accent-fg: #ffffff;
+  --x-accent-text: #6cb0f5;
+  --x-accent-soft: #14283f;
+  --x-primary: #2f7fdc;
+  --x-primary-hover: #3a8be8;
+  --x-primary-active: #2a73c9;
+  --x-primary-fg: #ffffff;
+  --x-sel-bg: #172d47;
+  --x-hover-bg: #1a222d;
+  --x-focus-ring: #6cb0f5;
+  --x-head-bg: #181f29;
+  --x-head-bg-top: #181f29;
+  --x-head-border: #252d39;
+  --x-ok: #34c077;
+  --x-warn: #e5a50f;
+  --x-crit: #ee6a62;
+  --x-crit-text: #f08882;
+  --x-ok-bg: #11301f;
+  --x-ok-text: #5fd39a;
+  --x-warn-bg: #352a0d;
+  --x-warn-text: #efc15a;
+  --x-crit-bg: #3a1815;
+  --x-info-bg: #14283f;
+  --x-info-text: #6cb0f5;
+  --x-neutral-bg: #202835;
+  --x-neutral-text: #aab4c3;
+  --x-neutral-dot: #6f7a8b;
+  --x-gauge-bg: #232c38;
+  --x-gauge-ok: #4a9df0;
+  --x-gauge-warn: #e5a50f;
+  --x-gauge-crit: #ee6a62;
+  --x-btn-bg: #1a222d;
+  --x-btn-hover: #212a37;
+  --x-btn-active: #28323f;
+  --x-btn-border-hover: #4a5668;
+  --x-row-alt: #181f29;
+  --x-scroll-thumb: #333d4b;
+  --x-top-bg: #141a22;
+  --x-top-fg: #e7ebf1;
+  --x-top-border: #252d39;
+  --x-top-muted: #8d98a8;
+  --x-top-ctl: #1a222d;
+  --x-top-ctl-border: #364151;
+  --x-top-ctl-hover: #212a37;
+  --x-ring: 0 0 0 3px rgba(108, 176, 245, 0.28);
+  --x-menu-shadow: 0 8px 24px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  --x-win-shadow: 0 16px 48px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.05);
+  --x-mask-bg: rgba(0, 0, 0, 0.6);
 }

@@ -1,12 +1,18 @@
-import { h } from '../util.js';
+import { h, fmtBytes } from '../util.js';
 import { api } from '../api.js';
 import { openWizard } from '../ui/wizard.js';
 import { errorBox, field, checkbox, setFieldError } from '../ui/window.js';
 import {
   form, textField, numField, selectField, readInt, readName, validatePage, enterAdvances,
-  loadCluster, loadBridges, setOptions, summary,
+  loadCluster, loadBridges, setOptions, review, presetPicker,
 } from './common.js';
 import { openTaskViewer } from './task-viewer.js';
+
+const PRESETS = [
+  { name: 'Small', text: '1 core, 512 MiB RAM, 4 GiB disk', values: { cores: 1, memory: 512, disk: 4 } },
+  { name: 'Medium', text: '2 cores, 1 GiB RAM, 8 GiB disk', values: { cores: 2, memory: 1024, disk: 8 } },
+  { name: 'Large', text: '4 cores, 2 GiB RAM, 16 GiB disk', values: { cores: 4, memory: 2048, disk: 16 } },
+];
 
 const CIDR = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\/(\d{1,2})$/;
 
@@ -29,27 +35,33 @@ export async function openCreateCt() {
   const taken = new Map(env.guests.map(g => [String(g.vmid), g]));
 
   const fNode = textField('Node:', { value: env.node, readOnly: true });
-  const fCtid = numField('CT ID:', { value: nextid.vmid, min: 100, max: 999999999 }, { required: true });
-  const fName = textField('Hostname:', { maxlength: 63, autocomplete: 'off', spellcheck: 'false' }, { required: true });
+  const fCtid = numField('CT ID:', { value: nextid.vmid, min: 100, max: 999999999 }, { required: true, hint: 'Unique number across VMs and containers. The next free one is suggested.' });
+  const fName = textField('Hostname:', { maxlength: 63, autocomplete: 'off', spellcheck: 'false' }, { required: true, hint: 'Letters, digits, dots and hyphens.' });
   const fUnpriv = checkbox('Unprivileged container', { checked: true });
+const unprivHint = h('p', { class: 'x-hint x-hint--block' }, 'Safer: root inside the container has no special rights on the host.');
   const fDesc = field('Description:', h('textarea', { class: 'x-input', rows: 3, maxlength: 4096 }));
   const fBoot = checkbox('Start at boot');
   fDesc.classList.add('x-adv');
   fBoot.classList.add('x-adv');
-  const pGeneral = form(fNode, fCtid, fName, fUnpriv, fDesc, fBoot);
+  const pGeneral = form(fNode, fCtid, fName, fUnpriv, unprivHint, fDesc, fBoot);
 
   const fTemplate = selectField('Template:', templates.map(t => ({ value: t.template, label: t.label })), {}, { required: true });
   if (!templates.length) setOptions(fTemplate.control, [], 'No templates available');
   const pTemplate = form(fTemplate);
 
-  const fDisk = numField('Disk size (GiB):', { value: 8, min: 1, max: 32768 }, { required: true });
+  const fDisk = numField('Disk size (GiB):', { value: 8, min: 1, max: 32768 }, { required: true, hint: 'Size of the root filesystem.' });
   const pDisks = form(fDisk);
 
-  const fCores = numField('Cores:', { value: 1, min: 1, max: 256 }, { required: true });
+  const fCores = numField('Cores:', { value: 2, min: 1, max: 256 }, { required: true });
   const pCpu = form(fCores);
 
-  const fMem = numField('Memory (MiB):', { value: 512, min: 32, max: 1048576, step: 128 }, { required: true });
+  const fMem = numField('Memory (MiB):', { value: 1024, min: 32, max: 1048576, step: 128 }, { required: true, hint: '1024 MiB = 1 GiB.' });
   const pMem = form(fMem);
+
+fName.after(presetPicker(PRESETS, {
+  selected: PRESETS[1],
+  inputs: { cores: fCores, memory: fMem, disk: fDisk },
+}));
 
   const fBridge = selectField('Bridge:', bridges, {}, { required: true });
   if (!bridges.length) setOptions(fBridge.control, [], 'No bridge defined');
@@ -59,7 +71,7 @@ export async function openCreateCt() {
     h('span', { id: 'ct-ip-label', class: 'x-label' }, 'IPv4:'),
     h('label', { class: 'x-radio' }, ipStatic, h('span', 'Static')),
     h('label', { class: 'x-radio' }, ipDhcp, h('span', 'DHCP')));
-  const fIp = textField('IPv4/CIDR:', { placeholder: '10.0.0.2/24', spellcheck: 'false', disabled: true });
+  const fIp = textField('IPv4/CIDR:', { placeholder: '10.0.0.2/24', spellcheck: 'false', disabled: true }, { hint: 'Only needed for a static address.' });
   const syncIp = () => { fIp.control.disabled = !ipStatic.checked; };
   ipStatic.addEventListener('change', syncIp);
   ipDhcp.addEventListener('change', syncIp);
@@ -85,7 +97,7 @@ export async function openCreateCt() {
 
   const steps = [
     {
-      id: 'general', title: 'General', page: pGeneral,
+      id: 'general', intro: 'Name the container and choose how big it should be.', title: 'General', page: pGeneral,
       validate: () => validatePage(pGeneral,
         () => {
           const id = readInt(fCtid, { min: 100, max: 999999999 });
@@ -99,18 +111,18 @@ export async function openCreateCt() {
         () => readName(fName)),
     },
     {
-      id: 'template', title: 'Template', page: pTemplate,
+      id: 'template', intro: 'The operating system image the container starts from.', title: 'Template', page: pTemplate,
       validate: () => validatePage(pTemplate, () => {
         if (fTemplate.control.value) return true;
         setFieldError(fTemplate, 'No template available');
         return null;
       }),
     },
-    { id: 'disks', title: 'Disks', page: pDisks, validate: () => validatePage(pDisks, () => readInt(fDisk, { min: 1, max: 32768 })) },
-    { id: 'cpu', title: 'CPU', page: pCpu, validate: () => validatePage(pCpu, () => readInt(fCores, { min: 1, max: 256 })) },
-    { id: 'memory', title: 'Memory', page: pMem, validate: () => validatePage(pMem, () => readInt(fMem, { min: 32, max: 1048576 })) },
+    { id: 'disks', intro: 'The size of the root filesystem.', title: 'Disks', page: pDisks, validate: () => validatePage(pDisks, () => readInt(fDisk, { min: 1, max: 32768 })) },
+    { id: 'cpu', intro: 'How many processor cores the container can use.', title: 'CPU', page: pCpu, validate: () => validatePage(pCpu, () => readInt(fCores, { min: 1, max: 256 })) },
+    { id: 'memory', intro: 'How much RAM the container gets.', title: 'Memory', page: pMem, validate: () => validatePage(pMem, () => readInt(fMem, { min: 32, max: 1048576 })) },
     {
-      id: 'network', title: 'Network', page: pNet,
+      id: 'network', intro: 'Connect the container to a bridge.', title: 'Network', page: pNet,
       validate: () => validatePage(pNet,
         () => {
           if (fBridge.control.value) return true;
@@ -124,20 +136,21 @@ export async function openCreateCt() {
         }),
     },
     {
-      id: 'confirm', title: 'Confirm', page: pConfirm,
+      id: 'confirm', intro: 'Review the settings, then create the container.', title: 'Confirm', page: pConfirm,
       onShow() {
         const p = payload();
-        confirmBody.replaceChildren(summary([
-          ['Node', env.node],
-          ['CT ID', p.ctid],
-          ['Hostname', p.name],
-          ['Unprivileged', p.unprivileged ? 'Yes' : 'No'],
-          ['Start at boot', p.autostart ? 'Yes' : 'No'],
-          ['Template', templateLabel()],
-          ['Root disk', `${p.rootfs_gb} GiB`],
-          ['Cores', p.cores],
-          ['Memory', `${p.memory_mb} MiB`],
-          ['Network', `bridge ${p.bridge}, ${p.ip_cidr === 'dhcp' ? 'DHCP' : p.ip_cidr}`],
+        confirmBody.replaceChildren(review(`${p.name} (CT ${p.ctid} on ${env.node})`, [
+          { title: 'General', rows: [
+            ['Template', templateLabel()],
+            ['Privileges', p.unprivileged ? 'Unprivileged' : 'Privileged'],
+            ['Start at boot', p.autostart ? 'Yes' : 'No'],
+          ] },
+          { title: 'Resources', rows: [
+            ['CPU', `${p.cores} core${p.cores === 1 ? '' : 's'}`],
+            ['Memory', fmtBytes(p.memory_mb * 1048576)],
+            ['Root disk', `${p.rootfs_gb} GiB`],
+          ] },
+          { title: 'Network', rows: [['Interface', `bridge ${p.bridge}, ${p.ip_cidr === 'dhcp' ? 'DHCP' : p.ip_cidr}`]] },
         ]));
       },
     },

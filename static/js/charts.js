@@ -1,7 +1,7 @@
-// Line chart on <canvas> in the style of the PVE rrd graphs: light grid,
-// value labels on the left, clock labels below, filled areas.
+// Line chart on <canvas>: horizontal guides only, value labels on the left,
+// clock labels below, flat translucent area under the first series.
 
-const PALETTE = ['#115fa6', '#94ae0a', '#a61120', '#ff8809'];
+const SERIES_COLORS = [['--x-chart-1', '--x-accent'], ['--x-chart-2', '--x-muted']];
 
 function cssVar(el, name, fallback) {
   return getComputedStyle(el).getPropertyValue(name).trim() || fallback;
@@ -25,7 +25,7 @@ function points(s) {
 }
 
 /**
- * series: [{ name, color?, data: [{t, v}] | [[t, v]], fill? }]
+ * series: [{ name, color?, data: [{t, v}] | [[t, v]], fill?, dash? }]
  * opts:   { min = 0, max?, format = String }; the canvas size comes from CSS
  * `max` fixes the top of the scale; otherwise it follows the data.
  */
@@ -44,10 +44,9 @@ export function drawLineChart(canvas, series, opts = {}) {
 
   const fmt = opts.format || String;
   const grid = cssVar(canvas, '--x-border-light', '#dcdcdc');
-  const axis = cssVar(canvas, '--x-border', '#c4c4c4');
   const text = cssVar(canvas, '--x-muted', '#7a7a7a');
   const font = cssVar(canvas, '--x-font', 'Arial, sans-serif');
-  ctx.font = `10px ${font}`;
+  ctx.font = `11px ${font}`;
 
   const lines = series.map(s => ({ ...s, pts: points(s) }));
   const all = lines.flatMap(l => l.pts);
@@ -65,7 +64,7 @@ export function drawLineChart(canvas, series, opts = {}) {
 
   const labels = ticks.map(fmt);
   const left = Math.ceil(Math.max(...labels.map(l => ctx.measureText(l).width))) + 10;
-  const plot = { x: left, y: 6, w: width - left - 8, h: height - 6 - 18 };
+  const plot = { x: left, y: 8, w: width - left - 8, h: height - 8 - 20 };
   if (plot.w < 20 || plot.h < 20) return;
 
   const ys = v => plot.y + plot.h - ((v - min) / (top - min)) * plot.h;
@@ -83,13 +82,6 @@ export function drawLineChart(canvas, series, opts = {}) {
     ctx.stroke();
     ctx.fillText(labels[i], plot.x - 5, y);
   });
-
-  ctx.strokeStyle = axis;
-  ctx.beginPath();
-  ctx.moveTo(plot.x + 0.5, plot.y);
-  ctx.lineTo(plot.x + 0.5, plot.y + plot.h + 0.5);
-  ctx.lineTo(plot.x + plot.w, plot.y + plot.h + 0.5);
-  ctx.stroke();
 
   if (!all.length) {
     const msg = 'No data', cx = plot.x + plot.w / 2, cy = plot.y + plot.h / 2;
@@ -111,16 +103,9 @@ export function drawLineChart(canvas, series, opts = {}) {
   for (let i = 0; i <= slots; i++) {
     const t = t0 + (span * i) / slots;
     const x = Math.round(xs(t)) + 0.5;
-    if (i > 0) {
-      ctx.strokeStyle = grid;
-      ctx.beginPath();
-      ctx.moveTo(x, plot.y);
-      ctx.lineTo(x, plot.y + plot.h);
-      ctx.stroke();
-    }
     ctx.fillStyle = text;
     ctx.textAlign = i === 0 ? 'left' : i === slots ? 'right' : 'center';
-    ctx.fillText(clock(t), x, plot.y + plot.h + 5);
+    ctx.fillText(clock(t), x, plot.y + plot.h + 6);
   }
 
   ctx.save();
@@ -129,24 +114,26 @@ export function drawLineChart(canvas, series, opts = {}) {
   ctx.clip();
   lines.forEach((l, i) => {
     if (!l.pts.length) return;
-    const color = l.color || PALETTE[i % PALETTE.length];
+    const [token, fallback] = SERIES_COLORS[i % SERIES_COLORS.length];
+    const color = l.color || cssVar(canvas, token, '') || cssVar(canvas, fallback, '#1c73c2');
     const path = new Path2D();
     l.pts.forEach((p, j) => {
       const x = xs(p.t), y = ys(Math.min(Math.max(p.v, min), top));
       if (j) path.lineTo(x, y); else path.moveTo(x, y);
     });
-    if (l.fill !== false) {
+    if (l.fill !== false && i === 0) {
       const area = new Path2D(path);
       area.lineTo(xs(l.pts[l.pts.length - 1].t), plot.y + plot.h);
       area.lineTo(xs(l.pts[0].t), plot.y + plot.h);
       area.closePath();
-      ctx.globalAlpha = lines.length > 1 ? 0.12 : 0.2;
+      ctx.globalAlpha = 0.14;
       ctx.fillStyle = color;
       ctx.fill(area);
       ctx.globalAlpha = 1;
     }
-    ctx.lineWidth = 1.25;
+    ctx.lineWidth = 1.75;
     ctx.lineJoin = 'round';
+    ctx.setLineDash(l.dash ? [4, 4] : []);
     ctx.strokeStyle = color;
     ctx.stroke(path);
   });

@@ -46,7 +46,7 @@ export default {
     { id: 'summary', label: 'Summary' }, { id: 'resources', label: 'Resources' }, { id: 'network', label: 'Network' },
     { id: 'options', label: 'Options' }, { id: 'tasks', label: 'Task History' },
   ],
-  title: res => `Container ${res.vmid} (${res.name}) on node '${res.node}'`,
+  title: res => ({ name: res.name, meta: `CT ${res.vmid} on ${res.node}`, status: res.status }),
   actions: res => guestActions(res),
   render(tab, el, ctx) {
     switch (tab) {

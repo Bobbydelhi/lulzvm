@@ -105,7 +105,7 @@ export default {
     { id: 'summary', label: 'Summary' }, { id: 'console', label: 'Console', fill: true }, { id: 'hardware', label: 'Hardware' },
     { id: 'options', label: 'Options' }, { id: 'tasks', label: 'Task History' },
   ],
-  title: res => `Virtual Machine ${res.vmid} (${res.name}) on node '${res.node}'`,
+  title: res => ({ name: res.name, meta: `VM ${res.vmid} on ${res.node}`, status: res.status }),
   actions: (res, { goto }) => guestActions(res, { openConsole: () => goto('console') }),
   render(tab, el, ctx) {
     switch (tab) {

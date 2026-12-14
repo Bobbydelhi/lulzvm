@@ -29,11 +29,11 @@ export function append(el, kids) {
 export const icon = name => h('span', { class: 'x-icon x-icon--' + name, 'aria-hidden': 'true' });
 
 const UNITS = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB'];
-export function fmtBytes(n) {
+export function fmtBytes(n, digits = 2) {
   if (n == null || Number.isNaN(n)) return '-';
   let i = 0;
   while (n >= 1024 && i < UNITS.length - 1) { n /= 1024; i++; }
-  return (i === 0 ? String(n) : n.toFixed(2)) + ' ' + UNITS[i];
+  return (i === 0 ? String(n) : n.toFixed(digits)) + ' ' + UNITS[i];
 }
 
 export function fmtUptime(s) {
@@ -58,9 +58,7 @@ export function pct(used, total) {
 
 export const fmtPct = f => (f * 100).toFixed(1) + '%';
 
-export function gaugeClass(p) {
-  return p >= 90 ? 'x-gauge--crit' : p >= 70 ? 'x-gauge--warn' : 'x-gauge--ok';
-}
+export const level = p => (p >= 90 ? 'crit' : p >= 70 ? 'warn' : 'ok');
 
 /*
  * Runs fn repeatedly. `interval` is ms or a function returning ms. Failures

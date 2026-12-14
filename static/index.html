@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>lulzVM</title>
   <link rel="icon" type="image/png" href="/logo.png">
+  <script src="/js/theme.js"></script>
   <link rel="stylesheet" href="/css/tokens.css">
   <link rel="stylesheet" href="/css/base.css">
   <link rel="stylesheet" href="/css/layout.css">
@@ -14,16 +15,18 @@
   <link rel="stylesheet" href="/css/forms.css">
   <link rel="stylesheet" href="/css/window.css">
   <link rel="stylesheet" href="/css/icons.css">
+  <link rel="stylesheet" href="/css/views.css">
   <script type="module" src="/js/main.js"></script>
 </head>
 <body class="x-body">
 <header id="topbar" class="x-topbar">
   <img class="x-logo" src="/logo.png" alt="lulzVM">
   <span class="x-brand">lulzVM</span><span class="x-version" id="app-version"></span>
-  <div class="x-search"><input id="global-search" class="x-input" type="search" placeholder="Search" aria-label="Search resources"></div>
+  <div class="x-search"><input id="global-search" class="x-input" type="search" placeholder="Search  ( / )" aria-label="Search resources" aria-keyshortcuts="/ Control+K"></div>
   <span class="x-spacer"></span>
   <button id="btn-create-vm" class="x-btn" type="button">Create VM</button>
   <button id="btn-create-ct" class="x-btn" type="button">Create CT</button>
+  <button id="btn-theme" class="x-btn x-btn--flat x-btn--icon" type="button" aria-label="Dark theme" aria-pressed="false" title="Toggle dark theme"><span class="x-icon x-icon--moon x-theme-moon" aria-hidden="true"></span><span class="x-icon x-icon--sun x-theme-sun" aria-hidden="true"></span></button>
   <button id="btn-user" class="x-btn x-btn--flat" type="button" aria-haspopup="menu">root@pam</button>
 </header>
 <div id="viewport" class="x-viewport">
@@ -35,7 +38,7 @@
   <main id="content-panel" class="x-content">
     <div id="content-header" class="x-toolbar x-toolbar--title">
       <button id="btn-tree-toggle" class="x-btn x-btn--flat x-btn--tree" type="button" aria-label="Toggle resource tree" aria-controls="tree-panel"></button>
-      <span id="content-title" class="x-toolbar-title"></span>
+      <h1 id="content-title" class="x-toolbar-title"></h1>
       <span class="x-toolbar-fill"></span>
       <div id="content-actions" class="x-toolbar-group"></div>
     </div>
@@ -49,5 +52,6 @@
   <div class="x-grid-wrap"><table id="task-table" class="x-grid"></table></div>
 </section>
 <div id="modal-root"></div>
+<div id="toast-root" class="x-toasts" role="status" aria-live="polite"></div>
 </body>
 </html>

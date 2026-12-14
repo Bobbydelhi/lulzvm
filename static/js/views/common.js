@@ -1,52 +1,47 @@
 import { api } from '../api.js';
-import { h, icon, fmtBytes, gaugeClass, createPoller } from '../util.js';
+import { h, icon, fmtBytes, createPoller } from '../util.js';
 import { showMenu } from '../ui/window.js';
 import { guestAction } from '../tasks.js';
 
-export function panel(title, ...body) {
-  return h('div', { class: 'x-panel' },
-    h('div', { class: 'x-panel-header' }, h('span', { class: 'x-panel-title' }, title)),
-    h('div', { class: 'x-panel-body' }, body));
+export function section(title, ...body) {
+  return h('section', { class: 'x-section' }, h('h2', { class: 'x-section-title' }, title), body);
 }
 
 export const empty = text => h('p', { class: 'x-muted x-empty' }, text);
 
-export function statusCell(status) {
-  return h('span', { class: 'x-status x-status--' + status }, status);
+export function loading() {
+  return h('div', { class: 'x-loading', role: 'status' },
+    h('span', { class: 'x-vh' }, 'Loading'),
+    [0, 1, 2, 3].map(() => h('span', { class: 'x-skeleton', 'aria-hidden': 'true' })));
 }
 
-export function propGrid(rows) {
-  const tbody = h('tbody');
-  const el = h('table', { class: 'x-propgrid' }, tbody);
-
-  function update(next) {
-    if (tbody.children.length !== next.length) {
-      tbody.replaceChildren(...next.map(([k]) => h('tr', { class: 'x-prop' }, h('th', { class: 'x-prop-key' }, k), h('td', { class: 'x-prop-val' }))));
-    }
-    next.forEach(([k, v], i) => {
-      const tr = tbody.children[i];
-      if (tr.firstChild.textContent !== k) tr.firstChild.textContent = k;
-      const td = tr.lastChild;
-      const text = v instanceof Node ? v.textContent : String(v ?? '-');
-      if (td.textContent !== text || v instanceof Node) td.replaceChildren(v instanceof Node ? v : text);
-    });
-  }
-  update(rows);
-  return { el, update };
+export function emptyState({ title, text, actions = [] }) {
+  return h('div', { class: 'x-empty-state' },
+    h('h3', { class: 'x-empty-title' }, title),
+    text && h('p', { class: 'x-empty-text' }, text),
+    actions.length > 0 && h('div', { class: 'x-empty-actions' }, actions));
 }
 
-export function gauge(label) {
-  const bar = h('div', { class: 'x-gauge-bar' });
-  const text = h('span', { class: 'x-gauge-text' });
-  const box = h('div', { class: 'x-gauge x-gauge--ok', role: 'meter', 'aria-label': label, 'aria-valuemin': '0', 'aria-valuemax': '100' }, bar, text);
+export function statusCell(status, label = status) {
+  return h('span', { class: 'x-status x-status--' + status }, label);
+}
+
+/* Label/value list whose rows are updated in place, so the DOM keeps still while polling. */
+export function facts() {
+  const el = h('dl', { class: 'x-facts' });
   return {
-    el: h('div', { class: 'x-gauge-row' }, h('span', { class: 'x-gauge-label' }, label), box),
-    set(percent, label2) {
-      bar.style.width = percent.toFixed(1) + '%';
-      box.classList.remove('x-gauge--ok', 'x-gauge--warn', 'x-gauge--crit');
-      box.classList.add(gaugeClass(percent));
-      box.setAttribute('aria-valuenow', percent.toFixed(0));
-      if (text.textContent !== label2) text.textContent = label2;
+    el,
+    update(rows) {
+      if (el.children.length !== rows.length * 2) {
+        el.replaceChildren(...rows.flatMap(() => [h('dt'), h('dd')]));
+      }
+      rows.forEach(([k, v], i) => {
+        const dt = el.children[i * 2];
+        const dd = el.children[i * 2 + 1];
+        if (dt.textContent !== k) dt.textContent = k;
+        const text = v instanceof Node ? v.textContent : String(v ?? '-');
+        if (dd.textContent !== text || v instanceof Node) dd.replaceChildren(v instanceof Node ? v : text);
+      });
     },
   };
 }
@@ -88,7 +83,7 @@ export function guestActions(res, { openConsole } = {}) {
   const running = res.status === 'running';
   const act = name => () => guestAction(res, name);
   const list = [
-    { label: 'Start', icon: 'start', disabled: running, onClick: act('start') },
+    { label: 'Start', icon: 'start', disabled: running, primary: !running, onClick: act('start') },
     {
       label: 'Shutdown', icon: 'shutdown', disabled: !running, onClick: act('shutdown'),
       menu: [
@@ -98,7 +93,7 @@ export function guestActions(res, { openConsole } = {}) {
       ],
     },
   ];
-  if (openConsole) list.push({ label: 'Console', icon: 'console', disabled: !running, onClick: openConsole });
+  if (openConsole) list.push({ label: 'Console', icon: 'console', disabled: !running, primary: running, onClick: openConsole });
   list.push({
     label: 'More',
     menu: [{ label: 'Remove', icon: 'remove', disabled: running, onClick: act('remove') }],
@@ -122,23 +117,28 @@ export function guestMenu(res, openConsole) {
 
 const GRAPHS = [
   { title: 'CPU usage', format: v => v.toFixed(1) + '%', series: [{ name: 'CPU usage', pick: p => p.cpu * 100 }] },
-  { title: 'Memory usage', format: fmtBytes, series: [{ name: 'Memory usage', pick: p => p.mem }, { name: 'Total', pick: p => p.maxmem }] },
+  {
+    title: 'Memory usage', format: fmtBytes,
+    series: [{ name: 'Used', pick: p => p.mem }, { name: 'Total', pick: p => p.maxmem, fill: false, dash: true }],
+  },
 ];
 
 export function mountGraphs(container, url) {
   const cells = GRAPHS.map(g => {
     const canvas = h('canvas', { class: 'x-chart', role: 'img', 'aria-label': g.title + ' over time' });
     const note = h('p', { class: 'x-note is-hidden' });
-    return { g, canvas, note, panel: panel(g.title, canvas, note) };
+    return { g, canvas, note, el: h('figure', { class: 'x-graph' }, h('figcaption', { class: 'x-graph-title' }, g.title), canvas, note) };
   });
-  container.replaceChildren(...cells.map(c => c.panel));
+  container.replaceChildren(...cells.map(c => c.el));
   let data = null;
   let charts = null;
 
   async function draw() {
     charts ||= await import('../charts.js');
     for (const c of cells) {
-      const series = c.g.series.map(s => ({ name: s.name, data: data.map(p => ({ t: p.t, v: s.pick(p) })) }));
+      const series = c.g.series.map(s => ({
+        name: s.name, fill: s.fill, dash: s.dash, data: data.map(p => ({ t: p.t, v: s.pick(p) })),
+      }));
       charts.drawLineChart(c.canvas, series, { min: 0, format: c.g.format });
     }
   }
@@ -147,16 +147,18 @@ export function mountGraphs(container, url) {
     try {
       data = (await api.get(url)).data;
     } catch (err) {
-      for (const c of cells) { c.note.textContent = 'No graph data available: ' + err.message; c.note.classList.remove('is-hidden'); }
+      for (const c of cells) { c.note.textContent = 'Graph data is unavailable (' + err.message + '). Retrying.'; c.note.classList.remove('is-hidden'); }
       throw err;
     }
     for (const c of cells) c.note.classList.add('is-hidden');
     await draw();
   }, 10000);
-  const ro = new ResizeObserver(() => data && draw());
+  const redraw = () => data && draw();
+  const ro = new ResizeObserver(redraw);
   ro.observe(container);
+  document.addEventListener('themechange', redraw);
   poller.start();
-  return { destroy() { poller.stop(); ro.disconnect(); } };
+  return { destroy() { poller.stop(); ro.disconnect(); document.removeEventListener('themechange', redraw); } };
 }
 
 /* propgrid whose rows can be selected: rows are { key, label, value } */

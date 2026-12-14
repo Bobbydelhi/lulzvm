@@ -1,5 +1,5 @@
 /*
- * Multi-step wizard on top of openWindow. steps: [{ id, title, page, advanced, validate, onShow }];
+ * Multi-step wizard on top of openWindow. steps: [{ id, title, intro, page, advanced, validate, onShow }];
  * pages keep their values across Back/Next, fields with class x-adv show only with Advanced.
  * onFinish({ startAfter }) may throw to keep the wizard open. Resolves with its result, or null if cancelled.
  */
@@ -19,6 +19,7 @@ export function openWizard({ title, steps, advanced = false, startAfter, finishT
   const pages = steps.map(s => {
     s.page.classList.add('x-wizard-page');
     s.page.dataset.step = s.id;
+    if (s.intro) s.page.prepend(h('p', { class: 'x-step-intro' }, s.intro));
     return s.page;
   });
 
@@ -50,6 +51,7 @@ export function openWizard({ title, steps, advanced = false, startAfter, finishT
       tab.classList.toggle('is-disabled', i > reached || !available(i));
       tab.classList.toggle('is-hidden', !available(i));
       tab.setAttribute('aria-selected', String(i === index));
+      if (i === index) tab.setAttribute('aria-current', 'step'); else tab.removeAttribute('aria-current');
       tab.tabIndex = i === index ? 0 : -1;
       pages[i].classList.toggle('is-active', i === index);
     });

@@ -101,9 +101,38 @@ export function setOptions(sel, options, placeholder) {
   sel.disabled = !options.length;
 }
 
-export function summary(rows) {
-  return h('table', { class: 'x-propgrid' }, rows.map(([k, v]) =>
-    h('tr', { class: 'x-prop' }, h('th', { class: 'x-prop-key' }, k), h('td', { class: 'x-prop-val' }, v))));
+/* Review page: groups of label/value rows, [{ title, rows: [[label, value]] }]. */
+export function review(heading, groups) {
+  return h('div', { class: 'x-review' },
+    h('h3', { class: 'x-review-heading' }, heading),
+    groups.map(g => h('section', { class: 'x-review-group' },
+      h('h4', { class: 'x-review-title' }, g.title),
+      h('dl', { class: 'x-facts' }, g.rows.flatMap(([k, v]) => [h('dt', k), h('dd', v)])))));
+}
+
+let presetSeq = 0;
+
+/*
+ * Size presets that fill several number fields at once. `inputs` are the fields a preset sets;
+ * editing any of them by hand deselects the preset. onApply runs after the values are written.
+ */
+export function presetPicker(presets, { selected, inputs, onApply }) {
+  const id = 'preset-label-' + (++presetSeq);
+  const buttons = presets.map(p => h('button', {
+    class: 'x-preset', type: 'button', 'aria-pressed': 'false', onclick: () => choose(p),
+  }, h('strong', p.name), h('span', p.text)));
+  const mark = chosen => buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(presets[i] === chosen)));
+  function choose(p) {
+    for (const [field, value] of Object.entries(p.values)) inputs[field].control.value = value;
+    if (onApply) onApply();
+    mark(p);
+  }
+  for (const f of Object.values(inputs)) f.control.addEventListener('input', () => mark(null));
+  mark(selected);
+  return h('div', { class: 'x-field x-field--presets', role: 'group', 'aria-labelledby': id },
+    h('span', { id, class: 'x-label' }, 'Size:'),
+    h('div', { class: 'x-presets' }, buttons),
+    h('span', { class: 'x-hint' }, 'A starting point for CPU, memory and disk. You can fine-tune each one in the next steps.'));
 }
 
 export const OS_TYPES = [

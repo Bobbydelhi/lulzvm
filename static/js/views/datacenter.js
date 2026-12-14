@@ -25,7 +25,7 @@ function storageTab(el) {
 
 export default {
   tabs: [{ id: 'summary', label: 'Summary' }, { id: 'storage', label: 'Storage' }],
-  title: () => 'Datacenter',
+  title: () => ({ name: 'Datacenter', meta: 'All nodes' }),
   actions: () => [],
   render: (tab, el) => (tab === 'storage' ? storageTab(el) : datacenterSummary(el)),
 };

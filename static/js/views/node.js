@@ -65,7 +65,7 @@ function networkTab(el) {
 
 export default {
   tabs: [{ id: 'summary', label: 'Summary' }, { id: 'network', label: 'Network' }, { id: 'tasks', label: 'Task History' }],
-  title: res => `Node '${res.node}'`,
+  title: res => ({ name: res.node, meta: 'Node', status: res.status === 'online' ? 'running' : 'stopped', label: res.status }),
   actions: () => [],
   render(tab, el, ctx) {
     if (tab === 'network') return networkTab(el);

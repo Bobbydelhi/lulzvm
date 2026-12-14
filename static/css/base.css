@@ -8,33 +8,38 @@ body.x-body, .x-body {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  font: var(--x-fs)/1.35 var(--x-font);
+  font: var(--x-fs)/1.45 var(--x-font);
   color: var(--x-fg);
-  background: var(--x-bg);
+  background: var(--x-canvas);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 button, input, select, textarea { font: inherit; color: inherit; margin: 0; }
-button { cursor: default; }
+button { cursor: pointer; }
+button[disabled] { cursor: default; }
 table { border-collapse: collapse; border-spacing: 0; }
 ul { margin: 0; padding: 0; list-style: none; }
 h1, h2, h3, h4, p, fieldset { margin: 0; padding: 0; }
 img { display: block; }
 
-a { color: var(--x-accent-dark); }
+a { color: var(--x-accent-text); text-underline-offset: 2px; }
+a:hover { text-decoration-thickness: 2px; }
 
-:focus-visible { outline: var(--x-focus); outline-offset: 0; }
+:focus-visible { outline: var(--x-focus); outline-offset: 2px; }
 
-* { scrollbar-width: thin; scrollbar-color: var(--x-scroll-thumb) var(--x-scroll-track); }
+* { scrollbar-width: thin; scrollbar-color: var(--x-scroll-thumb) transparent; }
 ::-webkit-scrollbar { width: 12px; height: 12px; }
-::-webkit-scrollbar-track { background: var(--x-scroll-track); }
-::-webkit-scrollbar-thumb { background: var(--x-scroll-thumb); border: 2px solid var(--x-scroll-track); border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: #9a9a9a; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--x-scroll-thumb); border: 3px solid transparent; background-clip: content-box; border-radius: 8px; }
+::-webkit-scrollbar-thumb:hover { background: var(--x-btn-border-hover); background-clip: content-box; }
+::-webkit-scrollbar-corner { background: transparent; }
 
-::selection { background: var(--x-sel-bg); }
+::selection { background: var(--x-accent-soft); color: inherit; }
 
 /* doubled class so it beats components that set their own display */
 body .is-hidden.is-hidden { display: none; }
-.mono { font-family: var(--x-mono); font-size: var(--x-fs); }
+.mono { font-family: var(--x-mono); font-size: 12px; }
 .num { font-variant-numeric: tabular-nums; text-align: right; }
 .x-muted { color: var(--x-muted); }
 .x-spacer { flex: 1 1 auto; }

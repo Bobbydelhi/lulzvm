@@ -1,11 +1,12 @@
 import { api, setKey } from './api.js';
-import { createPoller } from './util.js';
+import { h, createPoller } from './util.js';
 import { store, on, loadResources, findGuest, findStorage, findNode, nodeName } from './store.js';
 import { createTree } from './ui/tree.js';
 import { createTabs } from './ui/tabs.js';
 import { errorBox, showMenu } from './ui/window.js';
+import { toast } from './ui/toast.js';
 import { startTaskPanel, trackTask } from './tasks.js';
-import { renderActions, guestMenu, empty } from './views/common.js';
+import { renderActions, guestMenu, statusCell, loading, emptyState } from './views/common.js';
 import datacenter from './views/datacenter.js';
 import node from './views/node.js';
 import vm from './views/vm.js';
@@ -60,19 +61,29 @@ const tree = createTree({
   },
 });
 
+let headerSig = '';
+
 function setHeader() {
   const res = lookup(route);
   const view_ = VIEWS[route.type];
-  $('content-title').textContent = res ? view_.title(res) : '';
+  const heading = res ? view_.title(res) : null;
+  const sig = JSON.stringify([route.type, route.id, heading, res && res.status]);
+  if (sig === headerSig) return;
+  headerSig = sig;
+  $('content-title').replaceChildren(...(heading
+    ? [h('span', { class: 'x-title-name' }, heading.name), heading.meta && h('span', { class: 'x-title-meta' }, heading.meta),
+      heading.status && statusCell(heading.status, heading.label)].filter(Boolean)
+    : []));
   renderActions($('content-actions'), res ? view_.actions(res, { goto: tab => { location.hash = hashFor(route.type, route.id, tab); } }) : []);
 }
 
-function showMessage(text) {
+function showMessage(content) {
   if (tabs) tabs.destroy();
   tabs = null;
+  headerSig = '';
   $('tab-strip').replaceChildren();
-  $('tab-body').replaceChildren(empty(text));
-  $('content-title').textContent = '';
+  $('tab-body').replaceChildren(content);
+  $('content-title').replaceChildren();
   $('content-actions').replaceChildren();
 }
 
@@ -80,8 +91,14 @@ function mount() {
   route = parseHash();
   const res = store.loaded ? lookup(route) : null;
   tree.select(treeKey(route, res));
-  if (!store.loaded) return showMessage('Loading...');
-  if (!res) return showMessage('This resource does not exist.');
+  if (!store.loaded) return showMessage(loading());
+  if (!res) {
+    return showMessage(emptyState({
+      title: 'This resource does not exist.',
+      text: 'It may have been removed, or the link is wrong.',
+      actions: [h('a', { class: 'x-btn x-btn--primary', href: '#dc' }, 'Go to Datacenter')],
+    }));
+  }
 
   view = VIEWS[route.type];
   const ctx = { route, get: () => lookup(route), goto: tab => { location.hash = hashFor(route.type, route.id, tab); } };
@@ -91,6 +108,7 @@ function mount() {
     onSelect: tab => { location.hash = hashFor(route.type, route.id, tab); },
     render: (tab, el) => view.render(tab, el, ctx),
   });
+  headerSig = '';
   setHeader();
   document.title = `lulzVM - ${nodeName()}`;
 }
@@ -169,14 +187,22 @@ async function openDialog(path, fn) {
   }
 }
 
-$('btn-create-vm').addEventListener('click', async () => {
-  const id = await openDialog('./dialogs/create-vm.js', 'openCreateVm');
-  if (id) location.hash = hashFor('qemu', id, 'summary');
-});
-$('btn-create-ct').addEventListener('click', async () => {
-  const id = await openDialog('./dialogs/create-ct.js', 'openCreateCt');
-  if (id) location.hash = hashFor('lxc', id, 'summary');
-});
+const CREATE = {
+  vm: { path: './dialogs/create-vm.js', fn: 'openCreateVm', type: 'qemu', label: 'VM' },
+  ct: { path: './dialogs/create-ct.js', fn: 'openCreateCt', type: 'lxc', label: 'CT' },
+};
+
+async function createGuest(kind) {
+  const c = CREATE[kind];
+  const id = await openDialog(c.path, c.fn);
+  if (!id) return;
+  toast(`${c.label} ${id} created`, { type: 'ok' });
+  location.hash = hashFor(c.type, id, 'summary');
+}
+
+$('btn-create-vm').addEventListener('click', () => createGuest('vm'));
+$('btn-create-ct').addEventListener('click', () => createGuest('ct'));
+document.addEventListener('create-guest', e => createGuest(e.detail));
 $('btn-user').addEventListener('click', e => showMenu([
   { label: 'Set API key...', onClick: async () => {
     try {
@@ -193,13 +219,35 @@ search.addEventListener('keydown', e => {
   if (e.key === 'Escape') { search.value = ''; tree.setQuery(''); search.blur(); }
   if (e.key === 'ArrowDown') { e.preventDefault(); $('resource-tree').querySelector('li[tabindex="0"]')?.focus(); }
 });
+
+const typing = t => /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable;
+const modalOpen = () => !!document.querySelector('.x-mask');
+let goPending = null;
+
+function focusSearch() {
+  if (narrow.matches) setTreeOpen(true);
+  search.focus();
+  search.select();
+}
+
 document.addEventListener('keydown', e => {
-  const t = e.target;
-  if (e.key === '/' && !e.ctrlKey && !e.metaKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && !document.querySelector('.x-mask')) {
+  if (e.defaultPrevented || modalOpen()) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
     e.preventDefault();
-    search.focus();
-    search.select();
+    focusSearch();
+    return;
   }
+  if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
+  if (goPending) {
+    clearTimeout(goPending);
+    goPending = null;
+    const target = { d: '#dc', n: hashFor('node', nodeName()) }[e.key];
+    if (target) { e.preventDefault(); location.hash = target; }
+    return;
+  }
+  if (e.key === '/') { e.preventDefault(); focusSearch(); }
+  else if (e.key === 'g') goPending = setTimeout(() => { goPending = null; }, 1200);
+  else if (e.key === 'Escape' && narrow.matches && $('viewport').classList.contains('is-tree-open')) setTreeOpen(false);
 });
 
 dragSplitter($('splitter-v'), 'x');
@@ -209,7 +257,7 @@ narrow.addEventListener('change', () => setTreeOpen(false));
 setTreeOpen(false);
 
 startTaskPanel({ table: $('task-table'), tabsEl: $('task-tabs') });
-showMessage('Loading...');
+showMessage(loading());
 mount();
 resourcePoller.start();
 

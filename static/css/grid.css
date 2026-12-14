@@ -1,11 +1,14 @@
 .x-grid-wrap {
   overflow: auto;
-  background: var(--x-panel-bg);
+  background: var(--x-surface);
   border: 1px solid var(--x-border);
+  border-radius: var(--x-radius-lg);
   min-height: 0;
 }
+/* inside a tab or the task panel the table runs edge to edge */
 .x-task-panel .x-grid-wrap,
-.x-tabbody .x-grid-wrap { border: 0; }
+.x-tabbody .x-grid-wrap { border: 0; border-radius: 0; }
+.x-tabbody > .x-tabpanel > .x-grid-wrap { border-top: 1px solid var(--x-border); border-bottom: 1px solid var(--x-border); }
 
 table.x-grid {
   width: 100%;
@@ -13,69 +16,73 @@ table.x-grid {
   border-spacing: 0;
   table-layout: auto;
   font-size: var(--x-fs);
-  background: var(--x-panel-bg);
+  background: var(--x-surface);
 }
 .x-grid th,
 .x-grid td {
   height: var(--x-row-h);
-  padding: 0 6px;
-  line-height: calc(var(--x-row-h) - 1px);
+  padding: 0 12px;
   text-align: left;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 420px;
   border-bottom: 1px solid var(--x-border-light);
-  border-right: 1px solid transparent;
   vertical-align: middle;
 }
+.x-grid th:first-child, .x-grid td:first-child { padding-left: var(--x-pad); }
+.x-grid th:last-child, .x-grid td:last-child { padding-right: var(--x-pad); }
+.x-grid tbody tr:last-child td { border-bottom: 0; }
 .x-grid thead th {
   position: sticky;
   top: 0;
   z-index: 1;
-  height: 23px;
-  font-weight: bold;
-  color: var(--x-fg);
-  background: var(--x-head-bg);
-  background-image: linear-gradient(var(--x-head-bg-top), var(--x-head-bg));
-  border-bottom: 1px solid var(--x-head-border);
-  border-right: 1px solid var(--x-border-light);
+  height: 34px;
+  font-size: var(--x-fs-sm);
+  font-weight: 600;
+  color: var(--x-muted);
+  background: var(--x-surface-2);
+  border-bottom: 1px solid var(--x-border);
   user-select: none;
 }
-.x-grid thead th:last-child { border-right: 0; }
-.x-grid th.is-sortable { cursor: pointer; padding-right: 18px; }
-.x-grid th.is-sortable:hover { background-image: linear-gradient(var(--x-panel-bg), var(--x-hover-bg)); }
+.x-grid th.is-sortable { cursor: pointer; padding-right: 24px; transition: color var(--x-dur); }
+.x-grid th.is-sortable:hover { color: var(--x-fg); }
+.x-grid th.is-sorted-asc,
+.x-grid th.is-sorted-desc { color: var(--x-fg); }
 .x-grid th.is-sorted-asc::after,
 .x-grid th.is-sorted-desc::after {
   content: "";
   position: absolute;
-  right: 6px;
-  top: 9px;
-  border-left: 4px solid transparent;
-  border-right: 4px solid transparent;
+  right: 10px;
+  top: 14px;
+  width: 5px;
+  height: 5px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
 }
-.x-grid th.is-sorted-asc::after { border-bottom: 4px solid var(--x-fg); }
-.x-grid th.is-sorted-desc::after { border-top: 4px solid var(--x-fg); }
+.x-grid th.is-sorted-asc::after { transform: rotate(-135deg); top: 15px; }
+.x-grid th.is-sorted-desc::after { transform: rotate(45deg); top: 12px; }
 
-.x-grid tbody tr:nth-child(even) td { background: var(--x-row-alt); }
+.x-grid tbody tr { transition: background-color var(--x-dur); }
 .x-grid tbody tr:hover td { background: var(--x-hover-bg); }
-.x-grid tbody tr.is-selected td {
-  background: var(--x-sel-bg);
-  border-bottom-color: var(--x-accent);
-}
-.x-grid tbody tr:focus { outline: var(--x-focus); outline-offset: -1px; }
+.x-grid tbody tr.is-selected td { background: var(--x-sel-bg); }
+.x-grid tbody tr:focus { outline: var(--x-focus); outline-offset: -2px; }
 .x-grid tbody tr.is-disabled td { color: var(--x-muted); }
+.x-grid--compact th, .x-grid--compact td { height: 32px; }
 
 .x-grid th.num,
 .x-grid td.num {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-.x-grid td .x-icon { vertical-align: middle; margin: -2px 4px 0 0; }
+.x-grid td .x-icon { vertical-align: middle; margin: -2px 6px 0 0; }
 .x-grid .x-grid-empty td {
+  height: 96px;
   text-align: center;
   color: var(--x-muted);
-  background: var(--x-panel-bg);
+  background: var(--x-surface);
 }
 
 .x-task-row.is-error td:last-child { color: var(--x-crit-text); }
+.x-task-panel .x-grid th, .x-task-panel .x-grid td { height: 32px; font-size: var(--x-fs-sm); }
+.x-task-panel .x-grid thead th { height: 30px; }
