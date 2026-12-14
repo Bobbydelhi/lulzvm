@@ -1,15 +1,22 @@
 from pathlib import Path
+from typing import Literal
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="LULZVM_", extra="ignore")
 
-    host: str = "0.0.0.0"
-    port: int = 8006
+    host: str = "127.0.0.1"
+    port: int = Field(default=8006, ge=1, le=65535)
     log_level: str = "INFO"
+    log_format: Literal["text", "json"] = "text"
     api_key: str = ""
+    allow_no_auth: bool = False
+    trusted_proxies: str = ""
+    enable_docs: bool = False
+    max_body_bytes: int = Field(default=1024 * 1024, ge=1024)
     node_name: str = "lulzvm"
     dev_fake: bool = False
     max_iso_upload_bytes: int = 8 * 1024**3
