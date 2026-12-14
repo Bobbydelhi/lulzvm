@@ -34,7 +34,8 @@ class VMService:
         live = {"cpu": 0.0, "mem": 0, "uptime": 0, "pid": None}
         if state != "stopped":
             raw = self.runtime.stats(vm.vmid)
-            live = raw | {"cpu": min(1.0, max(0.0, raw["cpu"] / (hw.cores * hw.sockets))), "mem": min(raw["mem"], maxmem)}
+            cpu = raw["cpu"] / (hw.cores * hw.sockets)
+            live = raw | {"cpu": min(1.0, max(0.0, cpu)), "mem": min(raw["mem"], maxmem)}
         return {
             "vmid": vm.vmid, "name": vm.name, "status": state, "created": vm.created,
             "description": vm.description, "ostype": vm.ostype.value,
@@ -52,7 +53,7 @@ class VMService:
         running = self.runtime.running_vmids()
         ids = [v.vmid for v in vms if v.vmid in running]
         found = await asyncio.gather(*(self.runtime.vm_state(i) for i in ids))
-        return dict(zip(ids, found))
+        return dict(zip(ids, found, strict=True))
 
     async def all(self) -> list[dict]:
         vms = self.repo.all()

@@ -46,7 +46,7 @@ export async function openUploadIso({ pool } = {}) {
           const f = file.files[0];
           if (!f) { setFieldError(fFile, 'Select an ISO image'); file.focus(); return false; }
           if (!f.name.toLowerCase().endsWith('.iso')) { setFieldError(fFile, 'Only .iso files can be uploaded'); return false; }
-          if (!FILE_NAME.test(f.name)) { setFieldError(fFile, 'The file name may only contain letters, digits, dots, hyphens and underscores. Rename the file first.'); return false; }
+          if (!FILE_NAME.test(f.name)) { setFieldError(fFile, 'Rename the file: use only A-Z a-z 0-9 . - _'); return false; }
           if (!f.size) { setFieldError(fFile, 'The file is empty'); return false; }
 
           ctl = new AbortController();

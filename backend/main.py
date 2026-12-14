@@ -32,7 +32,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
-        for directory in (settings.config_dir, settings.data_dir, settings.images_dir, settings.vm_dir, settings.run_dir):
+        dirs = (settings.config_dir, settings.data_dir, settings.images_dir, settings.vm_dir, settings.run_dir)
+        for directory in dirs:
             try:
                 directory.mkdir(parents=True, exist_ok=True)
             except OSError as exc:

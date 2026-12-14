@@ -59,7 +59,10 @@ def test_container_config_patch_keeps_template_keys():
     from app.models import Container
     from app.runtime.lxc import patch_config
 
-    original = "lxc.arch = amd64\nlxc.include = /usr/share/lxc/config/common.conf\nlxc.uts.name = 200\nlxc.net.0.type = empty\n"
+    original = (
+        "lxc.arch = amd64\nlxc.include = /usr/share/lxc/config/common.conf\n"
+        "lxc.uts.name = 200\nlxc.net.0.type = empty\n"
+    )
     ct = Container(ctid=200, name="web", memory_mb=512, cores=2, bridge="vmbr0", ip_cidr="10.0.0.2/24", autostart=True)
     out = patch_config(original, ct)
     assert "lxc.arch = amd64" in out and "common.conf" in out

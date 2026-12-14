@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import logging
 
 from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
@@ -141,7 +142,5 @@ async def vnc_proxy(ws: WebSocket, vmid: int) -> None:
         for pump in pumps:
             pump.cancel()
         writer.close()
-        try:
+        with contextlib.suppress(RuntimeError, WebSocketDisconnect):
             await ws.close()
-        except RuntimeError:
-            pass

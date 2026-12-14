@@ -119,7 +119,7 @@ export async function openCreateCt() {
         },
         () => {
           if (!ipStatic.checked || validCidr(fIp.control.value.trim())) return true;
-          setFieldError(fIp, 'Enter an IPv4 address in CIDR notation, e.g. 10.0.0.2/24');
+          setFieldError(fIp, 'Use CIDR notation, e.g. 10.0.0.2/24');
           return null;
         }),
     },

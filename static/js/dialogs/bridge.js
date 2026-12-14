@@ -16,7 +16,7 @@ export function openBridge({ bridge } = {}) {
   const editing = !!bridge;
   const fName = textField('Name:', { value: editing ? bridge.iface : '', readOnly: editing, placeholder: 'lulzbr1', maxlength: 15, spellcheck: 'false', autocomplete: 'off' }, { required: true });
   const fAddr = textField('IPv4/CIDR:', { value: (editing && bridge.address) || '', placeholder: '10.0.0.1/24', spellcheck: 'false' });
-  const fPorts = textField('Bridge ports:', { value: (editing && bridge.bridge_ports) || '', placeholder: 'eth0', spellcheck: 'false' }, { hint: 'space-separated' });
+  const fPorts = textField('Bridge ports:', { value: (editing && bridge.bridge_ports) || '', placeholder: 'eth0 eth1', spellcheck: 'false' });
   const fAuto = checkbox('Autostart', { checked: editing ? !!bridge.autostart : true });
   const body = form(fName, fAddr, fPorts, fAuto);
 
@@ -26,10 +26,10 @@ export function openBridge({ bridge } = {}) {
     const address = fAddr.control.value.trim();
     const ports = fPorts.control.value.split(/[\s,]+/).filter(Boolean);
     let valid = true;
-    if (!NAME.test(name)) { setFieldError(fName, 'Start with a letter; letters, digits, dots, hyphens and underscores only, up to 15 characters'); valid = false; }
-    if (address && !validCidr(address)) { setFieldError(fAddr, 'Enter an IPv4 address in CIDR notation, e.g. 10.0.0.1/24'); valid = false; }
+    if (!NAME.test(name)) { setFieldError(fName, 'Start with a letter; max. 15 of A-Z a-z 0-9 . - _'); valid = false; }
+    if (address && !validCidr(address)) { setFieldError(fAddr, 'Use CIDR notation, e.g. 10.0.0.1/24'); valid = false; }
     const badPort = ports.find(p => !IFACE.test(p));
-    if (badPort) { setFieldError(fPorts, `Invalid interface name: ${badPort}`); valid = false; }
+    if (badPort) { setFieldError(fPorts, `Invalid name: ${badPort}`); valid = false; }
     if (!valid) { body.querySelector('.is-invalid .x-input').focus(); return null; }
     return { name, address: address || null, autostart: fAuto.control.checked, interfaces: ports };
   };

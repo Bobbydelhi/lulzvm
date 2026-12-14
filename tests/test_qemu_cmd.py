@@ -2,6 +2,7 @@ import subprocess
 import sys
 
 import pytest
+
 from app.models import Bios, Disk, DiskBus, Nic, VirtualMachine
 from app.runtime.qemu import QemuRuntime, tap_name
 

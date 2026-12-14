@@ -13,6 +13,11 @@ export function mountConsole(host, vmid) {
 
   const status = h('span', { class: 'x-console-status' }, 'Connecting...');
   const screen = h('div', { class: 'x-console-screen' });
+  const target = h('div');
+  // noVNC scales the canvas to its container, whose height must not depend on its content.
+  Object.assign(screen.style, { flex: '1 1 auto', minHeight: '0', position: 'relative', overflow: 'hidden' });
+  Object.assign(target.style, { position: 'absolute', inset: '0' });
+  screen.append(target);
   const btnCad = h('button', { class: 'x-btn', type: 'button', disabled: true, onclick: () => rfb && rfb.sendCtrlAltDel() }, 'Send Ctrl-Alt-Del');
   const btnReconnect = h('button', { class: 'x-btn', type: 'button', onclick: connect }, 'Reconnect');
   const btnFull = h('button', { class: 'x-btn', type: 'button', onclick: toggleFullscreen }, 'Fullscreen');
@@ -43,7 +48,7 @@ export function mountConsole(host, vmid) {
 
   async function connect() {
     drop();
-    screen.replaceChildren();
+    target.replaceChildren();
     setStatus('Connecting...', false);
     let RFB;
     try {
@@ -61,7 +66,7 @@ export function mountConsole(host, vmid) {
     if (key) protocols.push('bearer.' + key);
 
     wanted = true;
-    const conn = new RFB(screen, url, { wsProtocols: protocols });
+    const conn = new RFB(target, url, { wsProtocols: protocols });
     conn.scaleViewport = true;
     conn.resizeSession = false;
     rfb = conn;

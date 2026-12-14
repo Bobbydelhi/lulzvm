@@ -43,60 +43,15 @@ def _blank_to_none(value: str | None) -> str | None:
     return (value.strip() or None) if value else None
 
 
-class DiskBus(StrEnum):
-    virtio = "virtio"
-    scsi = "scsi"
-    sata = "sata"
-    ide = "ide"
-
-
-class DiskCache(StrEnum):
-    none = "none"
-    writeback = "writeback"
-    writethrough = "writethrough"
-    directsync = "directsync"
-    unsafe = "unsafe"
-
-
-class DiskAio(StrEnum):
-    io_uring = "io_uring"
-    threads = "threads"
-    native = "native"
-
-
-class DiskFormat(StrEnum):
-    qcow2 = "qcow2"
-    raw = "raw"
-
-
-class NICModel(StrEnum):
-    virtio = "virtio"
-    e1000 = "e1000"
-    rtl8139 = "rtl8139"
-
-
-class Machine(StrEnum):
-    q35 = "q35"
-    pc = "pc"
-
-
-class Bios(StrEnum):
-    seabios = "seabios"
-    ovmf = "ovmf"
-
-
-class CpuType(StrEnum):
-    host = "host"
-    max = "max"
-    kvm64 = "kvm64"
-    qemu64 = "qemu64"
-
-
-class OsType(StrEnum):
-    l26 = "l26"
-    win10 = "win10"
-    win11 = "win11"
-    other = "other"
+DiskBus = StrEnum("DiskBus", "virtio scsi sata ide")
+DiskCache = StrEnum("DiskCache", "none writeback writethrough directsync unsafe")
+DiskAio = StrEnum("DiskAio", "io_uring threads native")
+DiskFormat = StrEnum("DiskFormat", "qcow2 raw")
+NICModel = StrEnum("NICModel", "virtio e1000 rtl8139")
+Machine = StrEnum("Machine", "q35 pc")
+Bios = StrEnum("Bios", "seabios ovmf")
+CpuType = StrEnum("CpuType", "host max kvm64 qemu64")
+OsType = StrEnum("OsType", "l26 win10 win11 other")
 
 
 class Disk(BaseModel):

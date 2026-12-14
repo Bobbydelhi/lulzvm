@@ -2,6 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
+
 from conftest import UPID, post_ok, put_iso, svc, wait_task
 
 
@@ -9,7 +10,9 @@ def create_vm(client, vmid=100, **extra):
     return client.post("/api/vms", json={"vmid": vmid, "name": f"vm{vmid}", **extra})
 
 
-@pytest.mark.parametrize("url", ["/api/vms", "/api/vms/", "/api/nodes", "/api/storage", "/api/storage/", "/api/containers"])
+@pytest.mark.parametrize(
+    "url", ["/api/vms", "/api/vms/", "/api/nodes", "/api/storage", "/api/storage/", "/api/containers"]
+)
 def test_list_routes_work_with_and_without_slash(client, url):
     r = client.get(url)
     assert r.status_code == 200
@@ -52,7 +55,8 @@ def test_vmid_is_shared_with_containers(client):
 
 def test_failed_create_reverts_disks(client):
     create_vm(client, vmid=101, disks=[{"size_gb": 1, "file": "taken.qcow2"}])
-    r = create_vm(client, vmid=102, disks=[{"size_gb": 1, "file": "fresh.qcow2"}, {"size_gb": 1, "file": "taken.qcow2"}])
+    disks = [{"size_gb": 1, "file": "fresh.qcow2"}, {"size_gb": 1, "file": "taken.qcow2"}]
+    r = create_vm(client, vmid=102, disks=disks)
     assert r.status_code == 409
     assert not (svc(client).storage.path("local") / "fresh.qcow2").exists()
 

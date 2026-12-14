@@ -87,7 +87,7 @@ class LxcRuntime:
         for line in out.splitlines()[1:] if rc == 0 else []:
             parts = line.split()
             if len(parts) == 2 and parts[0].isdigit():
-                states[int(parts[0])] = "running" if parts[1] == "RUNNING" else "paused" if parts[1] == "FROZEN" else "stopped"
+                states[int(parts[0])] = {"RUNNING": "running", "FROZEN": "paused"}.get(parts[1], "stopped")
         return states
 
     async def create(self, ct: Container, log) -> None:

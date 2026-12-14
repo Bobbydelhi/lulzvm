@@ -3,13 +3,11 @@ import os
 import tempfile
 import tomllib
 from pathlib import Path
-from typing import Generic, TypeVar
 
 import tomli_w
 from pydantic import BaseModel
 
 log = logging.getLogger("lulzvm.repo")
-T = TypeVar("T", bound=BaseModel)
 
 
 def atomic_write(path: Path, data: bytes) -> None:
@@ -34,7 +32,7 @@ def read_toml(path: Path) -> dict:
     return tomllib.loads(path.read_text("utf-8"))
 
 
-class TomlRepo(Generic[T]):
+class TomlRepo[T: BaseModel]:
     """One `<id>.toml` file per entity."""
 
     def __init__(self, directory: Path, model: type[T], key: str):
@@ -52,7 +50,8 @@ class TomlRepo(Generic[T]):
         return sorted((i for i in items if i is not None), key=lambda i: getattr(i, self.key))
 
     def ids(self) -> set[int]:
-        return {i for p in self.dir.glob("*.toml") if p.stem.isdigit() and (i := int(p.stem))} if self.dir.is_dir() else set()
+        files = self.dir.glob("*.toml") if self.dir.is_dir() else ()
+        return {int(p.stem) for p in files if p.stem.isdigit()}
 
     def save(self, item: T) -> None:
         write_toml(self._path(getattr(item, self.key)), item.model_dump(mode="json", exclude_none=True))

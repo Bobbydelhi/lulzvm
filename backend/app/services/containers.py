@@ -29,7 +29,7 @@ class ContainerService:
         live = {"cpu": 0.0, "mem": 0, "uptime": 0}
         if state != "stopped":
             raw = self.runtime.stats(ct.ctid)
-            live = {"cpu": min(1.0, max(0.0, raw["cpu"] / ct.cores)), "mem": min(raw["mem"], maxmem), "uptime": raw["uptime"]}
+            live = raw | {"cpu": min(1.0, max(0.0, raw["cpu"] / ct.cores)), "mem": min(raw["mem"], maxmem)}
         return {
             **ct.model_dump(mode="json", exclude={"mac"}), "status": state, "runtime": "lxc",
             "maxmem": maxmem, **live,

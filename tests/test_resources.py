@@ -54,7 +54,6 @@ def test_state_changes_outside_tasks_emit_events(client):
 
 
 def test_rrd_rings(client):
-    import asyncio
 
     client.post("/api/vms", json={"vmid": 100, "name": "vm"})
     client.portal.call(client.app.state.svc.resources.sample)

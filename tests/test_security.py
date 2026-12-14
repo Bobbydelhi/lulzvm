@@ -1,7 +1,8 @@
 import pytest
-from conftest import CSRF
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
+
+from conftest import CSRF
 
 
 def test_health_headers_and_csp(client):
@@ -63,14 +64,15 @@ def test_vnc_websocket_auth_and_proxy(make_app):
         from conftest import wait_task
 
         wait_task(c, upid)
-        with pytest.raises(WebSocketDisconnect) as exc:
-            with c.websocket_connect("/api/vms/100/vnc", headers={"X-API-Key": ""}):
-                pass
+        anonymous = {"X-API-Key": ""}
+        with pytest.raises(WebSocketDisconnect) as exc, c.websocket_connect("/api/vms/100/vnc", headers=anonymous):
+            pass
         assert exc.value.code == 1008
-        with c.websocket_connect("/api/vms/100/vnc", subprotocols=["binary", "bearer.k"], headers={"X-API-Key": ""}) as ws:
+        proto = ["binary", "bearer.k"]
+        with c.websocket_connect("/api/vms/100/vnc", subprotocols=proto, headers=anonymous) as ws:
             assert ws.accepted_subprotocol == "binary"
             assert ws.receive_bytes() == b"RFB 003.008\n"
-        with c.websocket_connect("/api/vms/100/vnc", subprotocols=["binary", "bearer.k"], headers={"X-API-Key": ""}) as ws:
+        with c.websocket_connect("/api/vms/100/vnc", subprotocols=proto, headers=anonymous) as ws:
             ws.receive_bytes()
             ws.close()
 

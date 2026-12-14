@@ -1,178 +1,64 @@
-<p align="center">
-  <img src="static/logo.png" alt="lulzVM Logo" width="450">
-</p>
+# lulzVM
 
-<p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT"></a>
-  <a href="https://hub.docker.com"><img src="https://img.shields.io/badge/Docker-Ready-2496ED?logo=docker" alt="Docker Ready"></a>
-  <a href=".github/CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg" alt="PRs Welcome"></a>
-  <a href="https://github.com/Bobbydelhi/lulzvm/discussions"><img src="https://img.shields.io/badge/Community-Open%20Source-orange" alt="Community"></a>
-</p>
+<p align="center"><img src="static/logo.png" alt="lulzVM" width="300"></p>
 
+Web console for QEMU/KVM virtual machines and LXC containers on a single Linux host, in the style of the Proxmox VE interface. FastAPI backend, static ES-module frontend, no database: configuration lives in TOML files.
 
-
-> **lulzVM** is a lightweight, web-based hypervisor management platform — your self-hosted alternative to Proxmox. Manage QEMU/KVM virtual machines and LXC containers from a clean browser UI without any authentication headaches. Just clone, run, and start virtualizing.
-
----
-
-## Features
-
--  **Virtual Machine Management** — Create, start, stop, reset and delete QEMU/KVM VMs with full disk, CPU and memory control
--  **Container Management** — Spin up LXC containers alongside your VMs
--  **Network Configuration** — Live view of physical interfaces and full Linux Bridge management from the UI
--  **Storage Pools** — Directory-based ISO storage with drag-and-drop ISO upload
--  **Node Dashboard** — Real-time overview of CPU, RAM and VM/container state
--  **100% Dockerized** — One command deploy on any Linux server
--  **No Authentication** — Designed for trusted LAN environments; no login friction
-
----
-
-##  Quick Start (5 minutes)
-
-### Prerequisites
-
-| Requirement | Version |
-|---|---|
-| Docker | 24+ |
-| Docker Compose | 2.0+ |
-| Linux Host OS | Kernel 5.x+ (KVM support) |
-
-> ⚠️ **Note:** lulzVM must run on a **Linux bare-metal or Linux VM host** to access `/dev/kvm` and create network bridges. Docker Desktop on macOS/Windows is only suitable for UI development and testing.
-
-### 1. Clone the repository
+## Run with Docker
 
 ```bash
-git clone https://github.com/Bobbydelhi/lulzvm.git
-cd lulzVM
+docker compose up -d --build   # virtual machines; UI on http://<host>:8006
 ```
 
-### 2. Start the platform
+The default service runs VMs only. VM bridges need the host network namespace to reach your LAN, so on a Linux server replace `ports` with `network_mode: host` in `docker-compose.yml`. The host needs `/dev/kvm` (the VMs fall back to TCG emulation without it) and `/dev/net/tun`.
+
+LXC containers need a privileged service with access to the host cgroups:
 
 ```bash
-docker-compose up -d --build
+docker compose --profile lxc up -d lulzvm-lxc
 ```
 
-### 3. Open the web interface
+Volumes: `lulzvm_data` (`/var/lib/lulzvm`: disk images, ISOs, task history, UEFI NVRAM), `lulzvm_config` (`/etc/lulzvm`: VM, container, storage and network TOML), and for LXC `lulzvm_lxc` and `lulzvm_lxc_cache`.
 
-```
-http://<your-server-ip>:8006
-```
+## Configuration
 
-That's it. No config files to edit, no passwords to set.
+Environment variables, all optional:
 
----
-
-## 🐳 Docker Architecture
-
-```
-lulzVM/
-├── Dockerfile           # Single-stage Python 3.11 slim image
-├── docker-compose.yml   # Privileged container + KVM device passthrough
-├── main.py              # FastAPI entrypoint
-├── config.py            # Pydantic settings (paths, defaults)
-├── models.py            # Shared data models
-├── api/                 # REST API routers
-│   ├── vms.py           # VM CRUD + lifecycle
-│   ├── containers.py    # LXC container management
-│   ├── storage.py       # ISO upload + pool listing
-│   ├── nodes.py         # Node stats
-│   └── network.py       # Bridge + interface management
-├── core/                # Business logic
-│   ├── vm_manager.py    # QEMU process orchestration
-│   ├── ct_manager.py    # LXC orchestration
-│   ├── storage.py       # Disk creation (qcow2/raw/ZFS)
-│   └── network.py       # TAP/bridge Linux networking
-└── static/              # Frontend (Vanilla JS + CSS)
-    ├── index.html
-    ├── app.js
-    └── style.css
-```
-
-The container runs with:
-- `privileged: true` — required for KVM and bridge creation
-- `/dev/kvm` device passthrough — hardware-accelerated virtualization
-- `network_mode: host` — full access to physical network interfaces
-
-**Persistent volumes:**
-
-| Volume | Host Path | Purpose |
+| Variable | Default | Meaning |
 |---|---|---|
-| `lulzvm_data` | Docker managed | VM disks and ISOs |
-| `lulzvm_config` | Docker managed | TOML config files |
-| `lulzvm_lxc` | Docker managed | LXC container rootfs |
+| `LULZVM_API_KEY` | empty | When set, every API call needs `X-API-Key: <key>` (or `Authorization: Bearer`). Empty means LAN mode: mutations only require `X-Requested-With: XMLHttpRequest`. |
+| `LULZVM_NODE_NAME` | `lulzvm` | Node name shown in the UI and in task ids. |
+| `LULZVM_LOG_LEVEL` | `INFO` | |
+| `LULZVM_CONFIG_DIR`, `LULZVM_DATA_DIR`, `LULZVM_RUN_DIR`, `LULZVM_LXC_DIR` | `/etc/lulzvm`, `/var/lib/lulzvm`, `/run/lulzvm`, `/var/lib/lxc` | |
+| `LULZVM_MAX_ISO_UPLOAD_BYTES` | 8 GiB | |
 
----
+Without an API key anyone who can reach port 8006 controls the host. Keep it on a trusted network or behind an authenticating reverse proxy.
 
-##  Configuration
+## Networking
 
-lulzVM auto-generates sensible defaults on first run. For advanced configuration, create `/etc/lulzvm/lulzvm.toml` inside the container (mount a volume to persist it):
+Create a bridge under *Network* on the node, attach a physical interface if the guests need the LAN, then apply the configuration. Applying reconciles the kernel with the saved bridges and logs every `ip` command in the task. A VM refuses to start if one of its bridges does not exist.
 
-```toml
-[daemon]
-host = "0.0.0.0"
-port = 8006
-workers = 4
-log_level = "INFO"
+## API
 
-[paths]
-config_dir = "/etc/lulzvm"
-run_dir    = "/run/lulzvm"
-log_dir    = "/var/log/lulzvm"
+Interactive reference at `/docs`; the contract is described in `docs/ARCHITECTURE.md`. Operations that touch the hypervisor (start, stop, container create, network apply) answer `202 {"upid": ...}` and run as tasks: poll `/api/tasks/{upid}/status` and `/api/tasks/{upid}/log`. Errors are always `{"detail": "..."}`.
 
-[defaults]
-vm_memory_mb  = 512
-vm_cores      = 1
-vm_storage_gb = 10
-default_bridge = "lulzbr0"
+## Development
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest -q tests
+ruff check backend tests
 ```
 
----
+The UI and the API can be developed without qemu or LXC. In dev-fake mode the hypervisors are replaced by an in-memory fake with seeded data (3 VMs, 2 containers, one storage pool, tasks that take 1-3 seconds, a placeholder VNC screen):
 
-##  Network Setup (Production)
+```bash
+LULZVM_DEV_FAKE=1 LULZVM_CONFIG_DIR=/tmp/lz/c LULZVM_DATA_DIR=/tmp/lz/d LULZVM_RUN_DIR=/tmp/lz/r \
+  LULZVM_LXC_DIR=/tmp/lz/lxc python -m uvicorn main:app --app-dir backend --port 8006
+```
 
-On a production Linux server, go to the **Network** tab in the UI to:
+Layout: `backend/app/routers` (HTTP), `services` (business rules and tasks), `runtime` (qemu, QMP, LXC and `ip` calls), `storage_repo.py` (TOML files), `dev_fake.py`.
 
-1. View all physical network interfaces (e.g. `eth0`, `enp3s0`)
-2. Create a Linux Bridge (e.g. `lulzbr0`) and attach your physical interface to it
-3. Click **Apply Changes** — lulzVM will run `ip link` commands live
+## License
 
-This gives VMs layer-2 access to your physical network so they can get IPs from your existing DHCP/router.
-
----
-
-##  Contributing
-
-**lulzVM is built by the community, for the community.** We genuinely want your contributions — from bug fixes and translations to entire new features.
-
->  *"Between all of us, we can build something powerful. Every improvement counts."*
-
-Please read [CONTRIBUTING.md](.github/CONTRIBUTING.md) before opening a Pull Request.
-
-**Quick contribution guide:**
-1. Fork the repository
-2. Create a feature branch: `git checkout -b feature/my-feature`
-3. Make your changes and test them
-4. Open a Pull Request — our maintainers will review it before merging
-
-All PRs go through code review before merging into `main`. This ensures the codebase stays clean, safe and virus-free for everyone who clones it.
-
----
-
-##  Security
-
-lulzVM is designed for **trusted LAN environments** (home labs, private data centers). 
-
-- **Do NOT expose port 8006 directly to the internet without a reverse proxy + authentication layer** (e.g. Nginx + OAuth2-proxy)
-- Report security vulnerabilities privately via [SECURITY.md](.github/SECURITY.md)
-
----
-
-##  License
-
-MIT License — free to use, modify and distribute. See [LICENSE](LICENSE) for details.
-
----
-
-<p align="center">
-  Made with ❤️ by the lulzVM community </a>
-</p>
+MIT, see [LICENSE](LICENSE).

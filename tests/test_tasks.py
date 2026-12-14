@@ -2,6 +2,7 @@ import asyncio
 import json
 
 import pytest
+
 from app.errors import Conflict, OperationFailed
 from app.services.events import EventLog
 from app.services.tasks import UPID_RE, TaskManager

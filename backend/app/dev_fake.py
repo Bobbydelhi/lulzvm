@@ -2,7 +2,6 @@
 
 import asyncio
 import math
-import os
 import random
 import struct
 import time
@@ -10,7 +9,6 @@ from pathlib import Path
 
 from app.errors import OperationFailed
 from app.models import BridgeConfig, Container, CreateVMRequest, Disk, Nic
-from app.storage_repo import TomlRepo
 
 MiB = 1024 * 1024
 
@@ -145,7 +143,10 @@ class FakeLxc(_Latency):
         started = self.state.get(ctid)
         if started is None:
             return {"cpu": 0.0, "mem": 0, "uptime": 0}
-        return {"cpu": _wave(ctid, 0.04, 0.06), "mem": int(_wave(ctid, 30, 90) * MiB), "uptime": int(time.time() - started)}
+        return {
+            "cpu": _wave(ctid, 0.04, 0.06), "mem": int(_wave(ctid, 30, 90) * MiB),
+            "uptime": int(time.time() - started),
+        }
 
 
 class FakeNet:

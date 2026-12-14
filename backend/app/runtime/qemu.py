@@ -138,7 +138,8 @@ class QemuRuntime:
             else:
                 dev = f"ide-hd,drive={drive},id={disk.id},{boot}"
             cmd += [
-                "-drive", f"if=none,id={drive},format={disk.format.value},file={path},cache={disk.cache.value},aio={disk.aio.value}",
+                "-drive",
+                f"if=none,id={drive},format={disk.format.value},file={path},cache={disk.cache.value},aio={disk.aio.value}",
                 "-device", dev,
             ]
         if vm.boot.cdrom:

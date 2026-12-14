@@ -5,35 +5,21 @@ ENV PYTHONUNBUFFERED=1 \
     PYTHONPATH=/app/backend
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    qemu-system-x86 \
-    qemu-utils \
-    lxc \
-    bridge-utils \
-    iproute2 \
-    ovmf \
-    procps \
-    curl \
-    ca-certificates \
+    qemu-system-x86 qemu-utils ovmf iproute2 \
+    lxc gnupg xz-utils \
+    curl ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
 
-COPY requirements.txt /app/requirements.txt
-RUN pip install --no-cache-dir -r /app/requirements.txt
+COPY backend/ backend/
+COPY static/ static/
 
-COPY backend/ /app/backend/
-COPY static/ /app/static/
-
-RUN mkdir -p \
-    /etc/lulzvm/vms \
-    /etc/lulzvm/containers \
-    /run/lulzvm \
-    /var/log/lulzvm/vms \
-    /var/lib/lulzvm/images \
-    /var/lib/lxc
+RUN mkdir -p /etc/lulzvm /var/lib/lulzvm /run/lulzvm /var/lib/lxc /var/cache/lxc
 
 WORKDIR /app/backend
-
 EXPOSE 8006
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \

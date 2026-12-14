@@ -61,7 +61,7 @@ async function nicForm(vm, nic) {
     fields: [fModel, fBridge, fVlan, fMac],
     async submit() {
       let ok = true;
-      if (!fBridge.control.value) { setFieldError(fBridge, 'No bridge available. Create one under Node > Network.'); ok = false; }
+      if (!fBridge.control.value) { setFieldError(fBridge, 'No bridge defined'); ok = false; }
       let vlan = 0;
       if (fVlan.control.value !== '') { vlan = readInt(fVlan, { min: 1, max: 4094 }); if (vlan === null) ok = false; }
       const mac = fMac.control.value.trim();

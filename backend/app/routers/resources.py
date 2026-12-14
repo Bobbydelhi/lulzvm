@@ -1,7 +1,5 @@
 from typing import Literal
 
-from fastapi import Query
-
 from app.routers import Router, S
 
 router = Router(prefix="/api")
