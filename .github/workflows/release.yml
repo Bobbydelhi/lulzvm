@@ -51,8 +51,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.verify.outputs.version }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --title "lulzVM $VERSION" --generate-notes \
-            "lulzvm-$VERSION.tar.gz" "lulzvm-$VERSION.tar.gz.sha256"
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" --clobber \
+              "lulzvm-$VERSION.tar.gz" "lulzvm-$VERSION.tar.gz.sha256"
+          else
+            gh release create "$GITHUB_REF_NAME" --title "lulzVM $VERSION" --generate-notes \
+              "lulzvm-$VERSION.tar.gz" "lulzvm-$VERSION.tar.gz.sha256"
+          fi
 
   image:
     needs: verify
