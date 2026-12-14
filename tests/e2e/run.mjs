@@ -30,8 +30,8 @@ class Server {
     this.proc = spawn('python', ['-m', 'uvicorn', 'main:app', '--app-dir', 'backend', '--host', '127.0.0.1', '--port', String(this.port)], {
       cwd: ROOT, stdio: 'ignore',
       env: {
-        ...process.env, LULZVM_DEV_FAKE: '1', LULZVM_CONFIG_DIR: `${d}/c`, LULZVM_DATA_DIR: `${d}/d`,
-        LULZVM_RUN_DIR: `${d}/r`, LULZVM_LXC_DIR: `${d}/lxc`, ...this.env,
+        ...process.env, LULZVM_DEV_FAKE: '1', LULZVM_DEV_SEED: '1', LULZVM_CONFIG_DIR: `${d}/c`,
+        LULZVM_DATA_DIR: `${d}/d`, LULZVM_RUN_DIR: `${d}/r`, LULZVM_LXC_DIR: `${d}/lxc`, ...this.env,
       },
     });
     for (let i = 0; i < 100; i++) {

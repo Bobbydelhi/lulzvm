@@ -53,9 +53,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 log.warning("Cannot create %s: %s", directory, exc)
         svc.tasks.load()
         if settings.dev_fake:
-            from app.dev_fake import seed
+            if settings.dev_seed:
+                from app.dev_fake import seed
 
-            await seed(svc)
+                await seed(svc)
             log.warning("LULZVM_DEV_FAKE is on: no real VM or container will be started")
         background = [asyncio.create_task(_sampler(svc)), asyncio.create_task(_boot(app, svc, settings))]
         log.info("lulzVM %s ready on node %s", __version__, settings.node_name)

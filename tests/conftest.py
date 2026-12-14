@@ -8,7 +8,6 @@ from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 
-from app import dev_fake  # noqa: E402
 from app.config import Settings  # noqa: E402
 from main import create_app  # noqa: E402
 
@@ -35,14 +34,9 @@ def make_app(tmp_path, monkeypatch):
     (static / "index.html").write_text("<title>lulzVM</title>")
 
     def factory(seed: bool = False, **overrides):
-        if not seed:
-            async def no_seed(_svc):
-                return
-
-            monkeypatch.setattr(dev_fake, "seed", no_seed)
         settings = Settings(
-            dev_fake=True, config_dir=tmp_path / "c", data_dir=tmp_path / "d", run_dir=tmp_path / "r",
-            lxc_dir=tmp_path / "lxc", static_dir=static, **overrides,
+            dev_fake=True, dev_seed=seed, config_dir=tmp_path / "c", data_dir=tmp_path / "d",
+            run_dir=tmp_path / "r", lxc_dir=tmp_path / "lxc", static_dir=static, **overrides,
         )
         app = create_app(settings)
         app.state.svc.runtime.delay = app.state.svc.lxc.delay = (0, 0)

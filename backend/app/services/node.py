@@ -51,7 +51,8 @@ class NodeService:
             "node": self.name, "uptime": int(time.time() - psutil.boot_time()),
             "cpu": psutil.cpu_percent(None) / 100,
             "cpuinfo": {"cpus": os.cpu_count() or 1, "model": self._model},
-            "loadavg": [round(x, 2) for x in os.getloadavg()],
+            # os.getloadavg() is Unix-only; Windows (dev-fake only) has no equivalent.
+            "loadavg": [round(x, 2) for x in os.getloadavg()] if hasattr(os, "getloadavg") else [0.0, 0.0, 0.0],
             "memory": {"used": mem.total - mem.available, "total": mem.total, "free": mem.available},
             "swap": {"used": swap.used, "total": swap.total},
             "rootfs": {"used": root.used, "total": root.total, "avail": root.free},

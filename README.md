@@ -73,13 +73,15 @@ python -m pytest -q tests
 ruff check backend tests
 ```
 
-The UI and the API can be developed without qemu or LXC. In dev-fake mode the hypervisors are replaced by an in-memory fake with seeded data (3 VMs, 2 containers, one storage pool, tasks that take 1-3 seconds, a placeholder VNC screen):
+The UI and the API can be developed without qemu or LXC, on any OS, including Windows and macOS. In dev-fake mode the hypervisors are replaced by an in-memory fake (tasks take 1-3 seconds, VNC shows a placeholder screen), and the console starts empty, exactly as a fresh install would:
 
 ```bash
 LULZVM_DEV_FAKE=1 LULZVM_CONFIG_DIR=/tmp/lz/c LULZVM_DATA_DIR=/tmp/lz/d LULZVM_RUN_DIR=/tmp/lz/r \
   LULZVM_LXC_DIR=/tmp/lz/lxc python -m uvicorn main:app --app-dir backend --port 8006 \
   --forwarded-allow-ips=
 ```
+
+Add `LULZVM_DEV_SEED=1` to start instead with 3 VMs, 2 containers and a storage pool already in place, for a quick look without creating anything by hand (this is what the screenshots above use).
 
 `--forwarded-allow-ips=` stops this bare uvicorn command from trusting `X-Forwarded-For`/`X-Forwarded-Proto` from anyone, which otherwise lets a local client dodge the auth rate limit or get a real IP banned by spoofing those headers. The production entry point (`python -m lulzvm`, see [Deploying on a server](docs/DEPLOY.md)) ties this to `LULZVM_TRUSTED_PROXIES` correctly; use it instead of this bare command for anything beyond local development.
 

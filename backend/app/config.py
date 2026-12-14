@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     max_body_bytes: int = Field(default=1024 * 1024, ge=1024)
     node_name: str = "lulzvm"
     dev_fake: bool = False
+    dev_seed: bool = False
     max_iso_upload_bytes: int = 8 * 1024**3
 
     config_dir: Path = Path("/etc/lulzvm")

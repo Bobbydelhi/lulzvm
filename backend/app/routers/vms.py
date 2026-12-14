@@ -114,7 +114,7 @@ async def vnc_proxy(ws: WebSocket, vmid: int) -> None:
         await ws.close(code=1011, reason="VM is not running")
         return
     try:
-        reader, writer = await asyncio.wait_for(asyncio.open_unix_connection(str(runtime.vnc_path(vmid))), 5)
+        reader, writer = await asyncio.wait_for(runtime.vnc_connect(vmid), 5)
     except (OSError, TimeoutError) as exc:
         log.warning("VNC socket of VM %s unavailable: %s", vmid, exc)
         await ws.close(code=1011, reason="VNC unavailable")

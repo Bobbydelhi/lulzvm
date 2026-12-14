@@ -36,6 +36,9 @@ class QemuRuntime:
     def vnc_path(self, vmid: int) -> Path:
         return self._sock("vnc", vmid)
 
+    async def vnc_connect(self, vmid: int) -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
+        return await asyncio.open_unix_connection(str(self.vnc_path(vmid)))
+
     def nvram_path(self, vmid: int) -> Path:
         return self.vm_dir / str(vmid) / "ovmf-vars.fd"
 

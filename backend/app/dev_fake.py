@@ -39,9 +39,12 @@ class FakeRuntime(_Latency):
         self.run_dir = run_dir
         self.running: dict[int, float] = {}
         self._vnc: dict[int, asyncio.AbstractServer] = {}
+        self._vnc_port: dict[int, int] = {}
 
-    def vnc_path(self, vmid: int) -> Path:
-        return self.run_dir / f"vnc-{vmid}.sock"
+    async def vnc_connect(self, vmid: int) -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
+        # A loopback TCP port, not a unix socket, so dev-fake mode also runs on Windows.
+        port = self._vnc_port[vmid]
+        return await asyncio.open_connection("127.0.0.1", port)
 
     def available(self) -> bool:
         return True
@@ -60,15 +63,15 @@ class FakeRuntime(_Latency):
 
     async def mark_running(self, vmid: int, since: float | None = None) -> None:
         self.running[vmid] = since or time.time()
-        self.run_dir.mkdir(parents=True, exist_ok=True)
-        self.vnc_path(vmid).unlink(missing_ok=True)
-        self._vnc[vmid] = await asyncio.start_unix_server(_rfb_session, path=str(self.vnc_path(vmid)))
+        server = await asyncio.start_server(_rfb_session, host="127.0.0.1", port=0)
+        self._vnc[vmid] = server
+        self._vnc_port[vmid] = server.sockets[0].getsockname()[1]
 
     def _mark_stopped(self, vmid: int) -> None:
         self.running.pop(vmid, None)
+        self._vnc_port.pop(vmid, None)
         if server := self._vnc.pop(vmid, None):
             server.close()
-        self.vnc_path(vmid).unlink(missing_ok=True)
 
     async def start(self, vm, log) -> None:
         await self.work(log, "Checking disks", "Attaching network", "Launching qemu (fake)")
