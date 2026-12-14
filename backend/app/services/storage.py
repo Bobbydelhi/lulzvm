@@ -43,14 +43,34 @@ async def qemu_img_resize(path: Path, size_gb: int) -> None:
         raise OperationFailed(f"qemu-img resize failed: {out}")
 
 
+def _mark_sparse_on_windows(fileobj) -> None:
+    """Without this, growing a file past its allocated size on Windows zero-fills
+    the new range synchronously (no true sparse holes like ftruncate on Linux),
+    so creating a 100 GB dev-fake disk can block for minutes. FSCTL_SET_SPARSE
+    tells NTFS to track the extension as a hole instead."""
+    if os.name != "nt":
+        return
+    import ctypes
+    import msvcrt
+
+    FSCTL_SET_SPARSE = 0x900C4
+    handle = msvcrt.get_osfhandle(fileobj.fileno())
+    bytes_returned = ctypes.c_ulong(0)
+    ctypes.windll.kernel32.DeviceIoControl(
+        handle, FSCTL_SET_SPARSE, None, 0, None, 0, ctypes.byref(bytes_returned), None
+    )
+
+
 async def sparse_resize(path: Path, size_gb: int) -> None:
     with path.open("r+b") as f:
+        _mark_sparse_on_windows(f)
         f.truncate(size_gb * GiB)
 
 
 async def sparse_create(path: Path, fmt: str, size_gb: int) -> None:
     """Dev-fake imager: a sparse file, no qemu-img needed."""
     with path.open("xb") as f:
+        _mark_sparse_on_windows(f)
         f.truncate(size_gb * GiB)
 
 
