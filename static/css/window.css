@@ -1,0 +1,168 @@
+/* window.css - .x-mask .x-window .x-wizard .x-msgbox */
+.x-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.25);
+}
+.x-window {
+  display: flex;
+  flex-direction: column;
+  max-width: 96vw;
+  max-height: 96vh;
+  font-size: var(--x-fs);
+  color: var(--x-fg);
+  background: var(--x-panel-bg);
+  border: 1px solid var(--x-accent-dark);
+  border-radius: 3px;
+  box-shadow: var(--x-win-shadow);
+}
+.x-window-header {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  height: 26px;
+  padding: 0 4px 0 8px;
+  color: var(--x-accent-fg);
+  background: var(--x-accent);
+  background-image: linear-gradient(var(--x-accent), var(--x-accent-dark));
+  border-radius: 2px 2px 0 0;
+  font-weight: bold;
+  user-select: none;
+}
+.x-window-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.x-window-close {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  cursor: default;
+}
+.x-window-close::before,
+.x-window-close::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 7px;
+  width: 10px;
+  height: 2px;
+  background: var(--x-accent-fg);
+  transform: rotate(45deg);
+}
+.x-window-close::after { transform: rotate(-45deg); }
+.x-window-close:hover { background: var(--x-accent-dark); border-color: var(--x-accent-fg); }
+.x-window-close:focus-visible { outline: 1px dotted var(--x-accent-fg); }
+
+.x-window-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 8px;
+  overflow: auto;
+  background: var(--x-panel-bg);
+}
+.x-window-footer {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 4px;
+  padding: 5px 8px;
+  background: var(--x-bg);
+  border-top: 1px solid var(--x-border-light);
+}
+.x-footer-left { margin-right: auto; }
+
+.x-window--wizard { width: 640px; height: 440px; }
+.x-window--sm { width: 360px; }
+.x-window--task { width: 700px; height: 460px; }
+.x-window--console { width: 80vw; height: 80vh; }
+.x-window--console .x-window-body { padding: 0; background: #000; }
+
+/* Wizard: pestanas laterales */
+.x-wizard { display: flex; height: 100%; min-height: 0; border: 1px solid var(--x-border); }
+.x-wizard-tabs {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 132px;
+  background: var(--x-head-bg);
+  border-right: 1px solid var(--x-border);
+}
+.x-wizard-tab {
+  position: relative;
+  height: 24px;
+  padding: 0 8px 0 10px;
+  text-align: left;
+  font: inherit;
+  color: var(--x-fg);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--x-border-light);
+  border-radius: 0;
+  cursor: default;
+}
+.x-wizard-tab:hover { background: var(--x-hover-bg); }
+.x-wizard-tab.is-active {
+  margin-right: -1px;
+  font-weight: bold;
+  background: var(--x-panel-bg);
+  border-right: 1px solid var(--x-panel-bg);
+  box-shadow: inset 3px 0 0 var(--x-accent);
+}
+.x-wizard-tab.is-done::after {
+  content: "";
+  position: absolute;
+  right: 8px;
+  top: 6px;
+  width: 4px;
+  height: 8px;
+  border: solid var(--x-ok);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.x-wizard-tab.is-disabled { color: var(--x-muted); }
+.x-wizard-tab:focus-visible { outline: 1px dotted var(--x-accent); outline-offset: -2px; }
+.x-wizard-pages { flex: 1; min-width: 0; padding: 10px; overflow: auto; }
+.x-wizard-page { display: none; }
+.x-wizard-page.is-active { display: block; }
+.x-wizard-page .x-propgrid { width: 100%; }
+
+/* Message box */
+.x-msgbox .x-window-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 12px;
+}
+.x-msgbox-icon { flex: 0 0 32px; width: 32px; height: 32px; background-size: 32px 32px; background-repeat: no-repeat; }
+.x-msgbox-text { flex: 1; line-height: 16px; padding-top: 2px; overflow-wrap: anywhere; }
+.x-msgbox .x-window-footer { justify-content: flex-end; }
+
+/* Task viewer / log */
+.x-window--task .x-window-body { padding: 0; display: flex; flex-direction: column; }
+.x-tasklog,
+pre.x-tasklog {
+  flex: 1;
+  margin: 0;
+  padding: 4px 6px;
+  overflow: auto;
+  font-family: var(--x-mono);
+  font-size: 12px;
+  line-height: 15px;
+  color: var(--x-fg);
+  background: var(--x-panel-bg);
+  white-space: pre-wrap;
+  word-break: break-all;
+  border: 0;
+}
+.x-tasklog-bar {
+  display: flex;
+  gap: 4px;
+  padding: 3px 4px;
+  background: var(--x-bg);
+  border-bottom: 1px solid var(--x-border-light);
+}

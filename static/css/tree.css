@@ -1,0 +1,95 @@
+/* tree.css - .x-tree */
+.x-tree,
+.x-tree-children {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.x-tree { font-size: var(--x-fs); color: var(--x-fg); user-select: none; }
+.x-tree-children { display: none; }
+.x-tree-node.is-open > .x-tree-children { display: block; }
+
+.x-tree-row {
+  display: flex;
+  align-items: center;
+  height: var(--x-row-h);
+  padding-right: 6px;
+  white-space: nowrap;
+  cursor: default;
+  border: 1px solid transparent;
+  box-sizing: border-box;
+}
+.x-tree-children .x-tree-row { padding-left: 16px; }
+.x-tree-children .x-tree-children .x-tree-row { padding-left: 32px; }
+.x-tree-children .x-tree-children .x-tree-children .x-tree-row { padding-left: 48px; }
+.x-tree-children .x-tree-children .x-tree-children .x-tree-children .x-tree-row { padding-left: 64px; }
+.x-tree-row:hover { background: var(--x-hover-bg); }
+.x-tree-row.is-selected,
+.x-tree-row.is-selected:hover {
+  background: var(--x-sel-bg);
+  border-color: var(--x-accent);
+}
+.x-tree-row:focus { outline: 1px dotted var(--x-accent); outline-offset: -1px; }
+
+/* Expander: triangulo plano */
+.x-tree-toggle {
+  position: relative;
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+.x-tree-toggle::before {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 4px;
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  border-left: 5px solid var(--x-muted);
+}
+.x-tree-node.is-open > .x-tree-row > .x-tree-toggle::before {
+  left: 4px;
+  top: 6px;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid var(--x-muted);
+  border-bottom: 0;
+}
+.x-tree-toggle.is-leaf { cursor: default; }
+.x-tree-toggle.is-leaf::before { display: none; }
+
+.x-tree-row .x-icon { flex: 0 0 16px; margin-right: 4px; position: relative; }
+.x-tree-id { margin-right: 4px; }
+.x-tree-label { overflow: hidden; text-overflow: ellipsis; }
+.x-tree-id + .x-tree-label { color: var(--x-fg); }
+
+/* Estados de guest */
+.x-tree-node.is-stopped > .x-tree-row .x-icon { opacity: 0.55; filter: grayscale(1); }
+.x-tree-node.is-paused > .x-tree-row .x-icon { opacity: 0.8; }
+.x-tree-node.is-running > .x-tree-row > .x-icon::after {
+  content: "";
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 0;
+  height: 0;
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  border-left: 6px solid var(--x-ok);
+  filter: drop-shadow(0 0 0 var(--x-panel-bg));
+}
+.x-tree-node.is-paused > .x-tree-row > .x-icon::after {
+  content: "";
+  position: absolute;
+  right: -1px;
+  bottom: -2px;
+  width: 5px;
+  height: 7px;
+  border-left: 2px solid var(--x-warn);
+  border-right: 2px solid var(--x-warn);
+  box-sizing: border-box;
+}
+
+/* Menu contextual del arbol usa .x-menu (components.css); ajuste de posicion */
+.x-tree-panel .x-menu { position: fixed; }
