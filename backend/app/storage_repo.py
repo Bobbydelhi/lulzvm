@@ -26,7 +26,13 @@ def atomic_write(path: Path, data: bytes) -> None:
 
 
 def _fsync_dir(directory: Path) -> None:
-    """Persist the rename itself; without it a power cut can resurrect the old file."""
+    """Persist the rename itself; without it a power cut can resurrect the old file.
+
+    Windows has no directory file descriptors (O_RDONLY on a directory raises
+    PermissionError), and NTFS journals renames itself, so this is a no-op there.
+    """
+    if os.name == "nt":
+        return
     fd = os.open(directory, os.O_RDONLY)
     try:
         os.fsync(fd)
