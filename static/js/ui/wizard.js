@@ -73,7 +73,8 @@ export function openWizard({ title, steps, advanced = false, startAfter, finishT
     render();
     steps[index].onShow?.();
     if (index === lastIndex() && startBox) pages[index].append(startBox);
-    pages[index].querySelector('input:not([readonly]), select, textarea')?.focus();
+    pages[index].querySelector('input:not([readonly]), select, textarea')?.focus({ preventScroll: true });
+    pages[index].parentElement.scrollTop = 0;
   }
 
   async function finish() {

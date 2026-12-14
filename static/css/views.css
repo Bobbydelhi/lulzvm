@@ -17,6 +17,8 @@
 :root[data-theme="dark"] .x-theme-sun { display: inline-block; }
 :root[data-theme="dark"] .x-theme-moon { display: none; }
 
+a.x-btn { text-decoration: none; }
+
 /* content header */
 #content-title { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin: 0; }
 .x-title-name { font-size: var(--x-fs-xl); font-weight: 650; letter-spacing: -0.01em; }
@@ -34,7 +36,7 @@
 .x-section-count { margin-left: 10px; font-weight: 400; letter-spacing: 0; text-transform: none; font-size: var(--x-fs-sm); }
 
 /* metric tiles */
-.x-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: var(--x-gap); }
+.x-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: var(--x-gap); }
 .x-metric {
   display: flex;
   align-items: center;
@@ -98,7 +100,7 @@
 }
 .x-guests[data-view="list"] .x-guest {
   display: grid;
-  grid-template-columns: 96px minmax(120px, 1fr) minmax(240px, 2fr) 168px;
+  grid-template-columns: 96px minmax(120px, 1fr) minmax(240px, 2fr) 200px;
   gap: 16px;
   min-height: 56px;
   padding: 8px 16px;

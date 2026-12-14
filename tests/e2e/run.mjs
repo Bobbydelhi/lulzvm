@@ -211,7 +211,7 @@ async function main() {
     await page.locator('#content-actions').getByRole('button', { name: 'Shutdown' }).first().waitFor();
     await page.locator('#content-actions .x-btn--arrow').click();
     await page.locator('.x-menu-item', { hasText: /^Stop$/ }).click();
-    await clickBtn(msg(page), 'Yes');
+    await clickBtn(msg(page), 'Stop now');
     await waitStatus(server, 'vms', nextId, 'stopped');
     await page.waitForSelector(`li[data-key="${key}"].is-stopped`);
     await page.waitForSelector('#task-table tr.is-ok');
@@ -239,7 +239,7 @@ async function main() {
     // remove
     await page.locator('#content-actions').getByRole('button', { name: 'More' }).click();
     await page.locator('.x-menu-item', { hasText: 'Remove' }).click();
-    await clickBtn(msg(page), 'Yes');
+    await clickBtn(msg(page), 'Remove');
     await page.waitForSelector(`li[data-key="${key}"]`, { state: 'detached' });
     assert((await server.api('GET', `/vms/${nextId}`)).status === 404, 'vm gone on server');
     noProblems(page); await page.context().close();
@@ -470,6 +470,34 @@ async function main() {
     await sleep(800);
     assert(page.requests.some(r => r.includes('/api/cluster/resources')), 'polling resumes when visible');
     assert(page.sockets.every(s => s.closed), 'no open sockets');
+    noProblems(page); await page.context().close();
+  });
+
+  await test('dashboard: theme and layout persist, shortcuts navigate, quick action starts a guest with a toast', async () => {
+    const page = await openPage(browser, server, { hash: '#node/lulzvm' });
+    await page.waitForSelector('.x-guest');
+    const theme0 = await page.evaluate(() => document.documentElement.dataset.theme);
+    await page.click('#btn-theme');
+    const theme1 = await page.evaluate(() => [document.documentElement.dataset.theme, localStorage.getItem('lulzvm.theme')]);
+    assert(theme1[0] !== theme0 && theme1[0] === theme1[1], 'theme toggled and stored: ' + theme1);
+    await page.click('.x-seg-btn:text("Cards")');
+    assert(await page.locator('.x-guests[data-view=cards]').count() === 1, 'cards layout');
+    await page.reload(); await page.waitForSelector('.x-guest');
+    assert(await page.locator('.x-guests[data-view=cards]').count() === 1, 'layout restored');
+    assert(await page.evaluate(() => document.documentElement.dataset.theme) === theme1[0], 'theme restored');
+    await page.keyboard.press('g'); await page.keyboard.press('d');
+    await page.waitForFunction(() => location.hash === '#dc');
+    await page.keyboard.press('g'); await page.keyboard.press('n');
+    await page.waitForFunction(() => location.hash.startsWith('#node/lulzvm'));
+    await page.keyboard.press('/');
+    assert(await page.evaluate(() => document.activeElement.id) === 'global-search', '/ focuses search');
+    await page.keyboard.press('Escape');
+    await expectIdle(page, server);
+    await page.locator('.x-guest', { hasText: 'win11-test' }).getByRole('button', { name: 'Start win11-test' }).click({ force: true });
+    await page.waitForSelector('.x-toast:has-text("started")');
+    await waitStatus(server, 'vms', 102, 'running');
+    await page.waitForSelector('.x-toast--ok:has-text("done")');
+    await server.api('POST', '/vms/102/stop?force=true'); await expectIdle(page, server);
     noProblems(page); await page.context().close();
   });
 

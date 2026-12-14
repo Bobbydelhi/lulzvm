@@ -168,7 +168,7 @@ export function datacenterSummary(el) {
       ],
     })));
     storageRows.set(stor.map(s => ({
-      href: '#storage/' + encodeURIComponent(s.storage), name: s.storage, status: s.status === 'available' ? 'ok' : 'error', label: s.status,
+      href: '#storage/' + encodeURIComponent(s.storage), name: s.storage, status: s.status === 'available' ? 'running' : 'error', label: s.status,
       meta: `on ${s.node}`,
       bars: [{ label: 'Used', percent: pct(s.disk, s.maxdisk), text: `${fmtBytes(s.disk)} of ${fmtBytes(s.maxdisk)}` }],
     })));

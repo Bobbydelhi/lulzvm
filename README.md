@@ -2,7 +2,23 @@
 
 <p align="center"><img src="static/logo.png" alt="lulzVM" width="300"></p>
 
-Web console for QEMU/KVM virtual machines and LXC containers on a single Linux host, in the style of the Proxmox VE interface. FastAPI backend, static ES-module frontend, no database: configuration lives in TOML files.
+Web console for QEMU/KVM virtual machines and LXC containers on a single Linux host, with a Proxmox-like layout (resource tree, tabbed panels, task log) and a modern, themeable interface. FastAPI backend, static ES-module frontend, no database: configuration lives in TOML files.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/datacenter-dark.png">
+  <img src="docs/screenshots/datacenter-light.png" alt="Datacenter dashboard with resource tiles and guest list">
+</picture>
+
+## Screenshots
+
+The interface follows your system theme and has a manual light/dark switch. Shown below in light and dark.
+
+| | |
+|---|---|
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/vm-summary-dark.png"><img src="docs/screenshots/vm-summary-light.png" alt="VM summary"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/vm-hardware-dark.png"><img src="docs/screenshots/vm-hardware-light.png" alt="VM hardware tab"></picture> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/create-vm-dark.png"><img src="docs/screenshots/create-vm-light.png" alt="Create VM wizard with size presets"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/vm-console-dark.png"><img src="docs/screenshots/vm-console-light.png" alt="VM console (noVNC)"></picture> |
+
+The screenshots run against the built-in demo data (`LULZVM_DEV_FAKE=1`, see Development).
 
 ## Run with Docker
 

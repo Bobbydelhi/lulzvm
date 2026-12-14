@@ -111,7 +111,7 @@ function guestItem(res) {
   const cpu = usage('CPU');
   const mem = usage('Memory');
   const actions = h('div', { class: 'x-guest-actions' });
-  const el = h('li', { class: 'x-guest', dataset: { key: res.type + '/' + res.vmid } }, chip, link, h('div', { class: 'x-guest-usage' }, cpu.el, mem.el), actions);
+  const el = h('li', { class: 'x-guest', dataset: { guest: res.type + '/' + res.vmid } }, chip, link, h('div', { class: 'x-guest-usage' }, cpu.el, mem.el), actions);
 
   const act = (label, ic, fn, primary) => h('button', {
     class: ['x-btn', 'x-btn--sm', primary && 'x-btn--primary'], type: 'button', 'aria-label': `${label} ${current.name}`,

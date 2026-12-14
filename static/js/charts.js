@@ -62,7 +62,7 @@ export function drawLineChart(canvas, series, opts = {}) {
   const ticks = [];
   for (let v = min; v <= top + step / 1000; v += step) ticks.push(v);
 
-  const labels = ticks.map(fmt);
+  const labels = ticks.map(v => fmt(v));
   const left = Math.ceil(Math.max(...labels.map(l => ctx.measureText(l).width))) + 10;
   const plot = { x: left, y: 8, w: width - left - 8, h: height - 8 - 20 };
   if (plot.w < 20 || plot.h < 20) return;

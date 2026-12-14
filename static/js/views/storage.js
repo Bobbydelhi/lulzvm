@@ -74,7 +74,7 @@ function contentTab(el, { get }) {
 
 export default {
   tabs: [{ id: 'summary', label: 'Summary' }, { id: 'content', label: 'Content' }],
-  title: res => ({ name: res.storage, meta: `Storage on ${res.node}`, status: res.status === 'available' ? 'ok' : 'error', label: res.status }),
+  title: res => ({ name: res.storage, meta: `Storage on ${res.node}`, status: res.status === 'available' ? 'running' : 'error', label: res.status }),
   actions: () => [],
   render: (tab, el, ctx) => (tab === 'content' ? contentTab(el, ctx) : summaryTab(el, ctx)),
 };
