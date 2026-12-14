@@ -19,8 +19,13 @@ def _free_index(prefix: str, taken: set[str]) -> str:
 
 
 class VMService:
-    def __init__(self, repo: TomlRepo, runtime, storage, tasks: TaskManager, other_ids):
+    def __init__(self, repo: TomlRepo, runtime, storage, tasks: TaskManager, other_ids, bridge_exists):
         self.repo, self.runtime, self.storage, self.tasks, self.other_ids = repo, runtime, storage, tasks, other_ids
+        self.bridge_exists = bridge_exists
+
+    def _require_bridge(self, name: str) -> None:
+        if not self.bridge_exists(name):
+            raise BadRequest(f"Bridge '{name}' does not exist: create it under Network and apply it first")
 
     def _get(self, vmid: int) -> VirtualMachine:
         vm = self.repo.get(vmid)
@@ -101,6 +106,7 @@ class VMService:
             nic.id = _free_index("net", taken)
         elif nic.id in taken:
             raise BadRequest(f"Duplicate NIC id '{nic.id}'")
+        self._require_bridge(nic.bridge)
         return nic
 
     async def _create_images(self, disks: list[Disk], log) -> list:
@@ -169,6 +175,8 @@ class VMService:
                 if value is not None:
                     setattr(vm.options, key, value)
             elif key == "bridge":
+                if value is not None:
+                    self._require_bridge(value)
                 if value is not None and hw.nics:
                     hw.nics[0].bridge = value
                 elif value is not None:
@@ -313,6 +321,7 @@ class VMService:
     async def update_nic(self, vmid: int, nic_id: str, nic: Nic) -> dict:
         async def mutate(vm, log):
             current = self._nic(vm, nic_id)
+            self._require_bridge(nic.bridge)
             current.model, current.bridge, current.vlan = nic.model, nic.bridge, nic.vlan
             if "mac" in nic.model_fields_set:
                 current.mac = nic.mac

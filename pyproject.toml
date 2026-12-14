@@ -7,7 +7,7 @@ select = ["F", "E", "W", "I", "UP", "B"]
 ignore = ["B008"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["app", "main", "conftest"]
+known-first-party = ["app", "lulzvm", "main", "conftest"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

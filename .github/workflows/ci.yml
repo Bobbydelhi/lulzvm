@@ -1,5 +1,16 @@
 name: ci
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -13,3 +24,43 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - run: ruff check backend tests
       - run: python -m pytest -q tests
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pip install -r requirements.txt
+      - run: npm install -g playwright && npx playwright install --with-deps chromium
+      - run: NODE_PATH="$(npm root -g)" node tests/e2e/run.mjs
+
+  packaging:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Shell scripts
+        run: |
+          sudo apt-get install -y --no-install-recommends shellcheck
+          shellcheck deploy/install.sh deploy/backup.sh
+      - name: Installer dry run into a staging root
+        run: |
+          DESTDIR="$RUNNER_TEMP/root" deploy/install.sh --no-start
+          test -x "$RUNNER_TEMP/root/opt/lulzvm/venv/bin/python"
+          test "$(stat -c %a "$RUNNER_TEMP/root/etc/lulzvm/lulzvm.env")" = 600
+      - name: Compose files
+        run: |
+          printf 'LULZVM_API_KEY=ci\nLULZVM_DOMAIN=example.com\n' > "$RUNNER_TEMP/ci.env"
+          docker compose --env-file "$RUNNER_TEMP/ci.env" config -q
+          docker compose --env-file "$RUNNER_TEMP/ci.env" -f deploy/docker-compose.proxy.yml config -q
+      - name: Image builds
+        run: docker build -t lulzvm:ci .
+      - name: Image refuses to start without an API key
+        run: |
+          if docker run --rm lulzvm:ci; then echo "container started without an API key"; exit 1; fi

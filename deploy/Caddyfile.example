@@ -1,0 +1,32 @@
+# Caddy obtains and renews the certificate automatically (ports 80 and 443 must reach this host).
+# Replace the hostname, then: caddy validate --config Caddyfile && systemctl reload caddy
+#
+# In /etc/lulzvm/lulzvm.env set:  LULZVM_TRUSTED_PROXIES=127.0.0.1
+lulzvm.example.com {
+	encode zstd gzip
+
+	# WebSocket upgrades (VNC console) are proxied transparently. Caddy sets X-Forwarded-For/Proto/Host itself.
+	# Caddy sets no read/write timeouts, so long console sessions and ISO uploads are not cut off.
+	reverse_proxy 127.0.0.1:8006 {
+		transport http {
+			dial_timeout 5s
+		}
+		health_uri /api/health
+		health_interval 30s
+	}
+
+	request_body {
+		# Above the ISO upload limit (LULZVM_MAX_ISO_UPLOAD_BYTES, default 8 GiB).
+		max_size 9GB
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}

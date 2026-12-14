@@ -32,6 +32,7 @@ def test_delete_bridge_in_use_conflicts(client):
 
 
 def test_apply_logs_each_command_and_reconciles(client):
+    svc(client).fake_net.links.clear()
     client.put("/api/network/bridges/lulzbr0", json=BRIDGE)
     task = post_ok(client, "/api/network/apply")
     assert task["type"] == "srvreload" and task["exitstatus"] == "OK"

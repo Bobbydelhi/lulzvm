@@ -1,19 +1,29 @@
-# Default service: QEMU/KVM virtual machines.
-# VM bridges need the host network namespace to reach the LAN: for a Linux server replace
-# "ports" with `network_mode: host` (the UI is then served on the host's port 8006).
-# Containers (LXC) need a privileged service: docker compose --profile lxc up -d lulzvm-lxc
+# Virtual machines: docker compose up -d --build   (needs LULZVM_API_KEY in .env, see .env.example)
+# Containers (LXC):  docker compose --profile lxc up -d lulzvm-lxc
+#
+# Guests live inside this container: stopping or removing it stops every VM. For a production hypervisor
+# prefer the native install (docs/DEPLOY.md). VM bridges created here exist in the container's network
+# namespace; to put guests on the host's LAN use `network_mode: host` instead of `ports`.
 
 x-lulzvm: &lulzvm
+  image: ${LULZVM_IMAGE:-ghcr.io/bobbydelhi/lulzvm:latest}
   build: .
   hostname: lulzvm
+  init: true
   restart: unless-stopped
+  stop_grace_period: 60s
   devices:
     - /dev/kvm:/dev/kvm
     - /dev/net/tun:/dev/net/tun
-  environment:
-    LULZVM_API_KEY: ${LULZVM_API_KEY:-}
+  environment: &env
+    LULZVM_API_KEY: ${LULZVM_API_KEY:?Set LULZVM_API_KEY in .env (see .env.example)}
     LULZVM_NODE_NAME: ${LULZVM_NODE_NAME:-lulzvm}
     LULZVM_LOG_LEVEL: ${LULZVM_LOG_LEVEL:-INFO}
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
   volumes:
     - lulzvm_data:/var/lib/lulzvm
     - lulzvm_config:/etc/lulzvm
@@ -30,7 +40,7 @@ services:
       - /tmp:rw,noexec,nosuid,nodev,size=256m
       - /run/lulzvm:rw,nosuid,nodev,size=64m
     ports:
-      - "8006:8006"
+      - "${LULZVM_BIND:-127.0.0.1}:8006:8006"
 
   lulzvm-lxc:
     <<: *lulzvm
@@ -39,6 +49,9 @@ services:
     privileged: true
     network_mode: host
     cgroup: host
+    environment:
+      <<: *env
+      LULZVM_HOST: ${LULZVM_BIND:-127.0.0.1}
     volumes:
       - lulzvm_data:/var/lib/lulzvm
       - lulzvm_config:/etc/lulzvm

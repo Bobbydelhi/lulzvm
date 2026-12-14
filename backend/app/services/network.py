@@ -26,6 +26,13 @@ class NetworkService:
         except (OSError, ValueError) as exc:
             raise OperationFailed(f"Cannot read {self.config_path}: {exc}") from exc
 
+    def bridge_defined(self, name: str) -> bool:
+        """A bridge a guest can use: saved in the configuration (created by Apply) or already on the host."""
+        try:
+            return name in {b.name for b in self.bridges()} or self.exists(name)
+        except OperationFailed:
+            return self.exists(name)
+
     def save(self, bridges: list[BridgeConfig]) -> None:
         write_toml(self.config_path, {"bridges": [b.model_dump(mode="json", exclude_none=True) for b in bridges]})
 

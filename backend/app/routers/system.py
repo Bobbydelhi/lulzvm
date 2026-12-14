@@ -1,5 +1,7 @@
 from fastapi import APIRouter, Request
+from fastapi.responses import JSONResponse
 
+from app.readiness import run_checks
 from app.routers import Router, S
 from app.security import is_authenticated
 
@@ -10,6 +12,15 @@ router = Router(prefix="/api")
 @public.get("/api/health")
 def health() -> dict:
     return {"status": "ok"}
+
+
+@public.get("/api/ready")
+def ready(request: Request) -> JSONResponse:
+    state = request.app.state
+    checks = run_checks(state.settings, state.settings.dev_fake)
+    checks["startup"] = {"ok": state.reconciled, "required": True}
+    ok = all(c["ok"] for c in checks.values() if c["required"])
+    return JSONResponse({"status": "ready" if ok else "not_ready", "checks": checks}, status_code=200 if ok else 503)
 
 
 @public.get("/api/auth/status")

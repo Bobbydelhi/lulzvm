@@ -145,6 +145,7 @@ def test_hardware_endpoints_require_stopped_vm(client):
     assert disk["id"] == "scsi0" and disk["file"] == "vm-100-disk-1.qcow2"
     assert client.post("/api/vms/100/disks/scsi0/resize", json={"size_gb": 1}).status_code == 400
     assert client.post("/api/vms/100/disks/scsi0/resize", json={"size_gb": 4}).json()["size_gb"] == 4
+    svc(client).fake_net.links.update({"vmbr1", "vmbr2"})
     nic = client.post("/api/vms/100/nics", json={"model": "e1000", "bridge": "vmbr1", "vlan": 5}).json()
     assert nic["id"] == "net1"
     assert client.put("/api/vms/100/nics/net1", json={"bridge": "vmbr2"}).json()["mac"] == nic["mac"]

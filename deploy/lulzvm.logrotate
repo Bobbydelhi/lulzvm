@@ -1,0 +1,11 @@
+# QEMU keeps its log file open, hence copytruncate. Service logs go to journald.
+/var/lib/lulzvm/vms/*/qemu.log {
+    weekly
+    rotate 4
+    maxsize 50M
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+}

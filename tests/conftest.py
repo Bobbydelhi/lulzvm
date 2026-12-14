@@ -46,6 +46,7 @@ def make_app(tmp_path, monkeypatch):
         )
         app = create_app(settings)
         app.state.svc.runtime.delay = app.state.svc.lxc.delay = (0, 0)
+        app.state.svc.fake_net.links.add("lulzbr0")
         return app
 
     return factory

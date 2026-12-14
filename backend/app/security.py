@@ -3,6 +3,7 @@ import logging
 import secrets
 
 from fastapi import HTTPException, Request, WebSocket
+from fastapi.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 CSP = (
@@ -87,3 +88,37 @@ class SecurityHeaders:
             await tracking_send({"type": "http.response.start", "status": 500, "headers": [
                 (b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())]})
             await tracking_send({"type": "http.response.body", "body": body})
+
+
+class BodyLimit:
+    """Reject request bodies over `max_bytes` with 413; ISO uploads have their own limit."""
+
+    def __init__(self, app: ASGIApp, max_bytes: int) -> None:
+        self.app, self.max_bytes = app, max_bytes
+
+    @staticmethod
+    def _is_upload(path: str) -> bool:
+        return path.startswith("/api/storage/") and (path.endswith("/upload") or path.endswith("/upload-iso"))
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or self._is_upload(scope["path"].rstrip("/")):
+            return await self.app(scope, receive, send)
+        declared = dict(scope["headers"]).get(b"content-length", b"")
+        if declared.isdigit() and int(declared) > self.max_bytes:
+            return await self._reject(scope, receive, send)
+        received = 0
+
+        async def counting_receive() -> Message:
+            nonlocal received
+            message = await receive()
+            if message["type"] == "http.request":
+                received += len(message.get("body", b""))
+                if received > self.max_bytes:
+                    raise HTTPException(413, "Request body too large.")
+            return message
+
+        await self.app(scope, counting_receive, send)
+
+    async def _reject(self, scope: Scope, receive: Receive, send: Send) -> None:
+        response = JSONResponse({"detail": "Request body too large."}, status_code=413)
+        await response(scope, receive, send)

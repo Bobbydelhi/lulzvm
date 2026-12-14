@@ -36,7 +36,7 @@ class TaskManager:
         self.node, self.dir, self.events = node, directory, events
         self._tasks: OrderedDict[str, dict] = OrderedDict()
         self._running: dict[str, asyncio.Task] = {}
-        self._seq = 0
+        self._stopping = False
 
     @property
     def _index(self) -> Path:
@@ -118,7 +118,7 @@ class TaskManager:
         try:
             result = await op(lambda line: self._write_log(upid, line))
         except asyncio.CancelledError:
-            self._finish(task, "aborted by user")
+            self._finish(task, "interrupted by service shutdown" if self._stopping else "aborted by user")
             raise
         except Exception as exc:
             if not isinstance(exc, LulzError):
@@ -139,6 +139,14 @@ class TaskManager:
     async def run(self, type_: str, ident: str, op: Operation) -> object:
         """Run `op` inline but leave a finished task in the history; re-raises its error."""
         return await self._execute(self._begin(type_, ident), op)
+
+    async def shutdown(self) -> None:
+        """Cancel running operations and record them as interrupted; guests themselves are not touched."""
+        self._stopping = True
+        runners = list(self._running.values())
+        for runner in runners:
+            runner.cancel()
+        await asyncio.gather(*runners, return_exceptions=True)
 
     async def wait(self, upid: str) -> None:
         runner = self._running.get(upid)

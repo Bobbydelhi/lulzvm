@@ -1,0 +1,73 @@
+# nginx in front of lulzVM: TLS, HTTP/2, WebSocket console, large ISO uploads.
+# Install as /etc/nginx/conf.d/lulzvm.conf (or sites-available), then: nginx -t && systemctl reload nginx
+# In /etc/lulzvm/lulzvm.env set:  LULZVM_TRUSTED_PROXIES=127.0.0.1
+
+# Optional rate limit for /api (per client address); remove the limit_req lines to disable it.
+limit_req_zone $binary_remote_addr zone=lulzvm_api:10m rate=20r/s;
+
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ""      close;
+}
+
+upstream lulzvm {
+    server 127.0.0.1:8006;
+    keepalive 16;
+}
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name lulzvm.example.com;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    # nginx >= 1.25.1 prefers "http2 on;" here and warns about the listen parameter, which still works.
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name lulzvm.example.com;
+
+    ssl_certificate     /etc/letsencrypt/live/lulzvm.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/lulzvm.example.com/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+    ssl_session_cache   shared:lulzvm_tls:10m;
+    ssl_session_timeout 1d;
+
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    server_tokens off;
+
+    # ISO uploads: keep above LULZVM_MAX_ISO_UPLOAD_BYTES (default 8 GiB). Streamed, not buffered on disk.
+    client_max_body_size 9g;
+    client_body_timeout 3600s;
+    proxy_request_buffering off;
+
+    proxy_http_version 1.1;
+    proxy_set_header Host              $host;
+    proxy_set_header X-Real-IP         $remote_addr;
+    proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Host  $host;
+    proxy_connect_timeout 5s;
+    proxy_read_timeout    3600s;
+    proxy_send_timeout    3600s;
+
+    # VNC console: WebSocket upgrade.
+    location ~ ^/api/vms/[0-9]+/vnc$ {
+        proxy_pass http://lulzvm;
+        proxy_set_header Upgrade    $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_buffering off;
+    }
+
+    location /api/ {
+        limit_req zone=lulzvm_api burst=60 nodelay;
+        proxy_pass http://lulzvm;
+        proxy_set_header Connection "";
+    }
+
+    location / {
+        proxy_pass http://lulzvm;
+        proxy_set_header Connection "";
+    }
+}

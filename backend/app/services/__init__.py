@@ -58,7 +58,7 @@ def build_services(s: Settings) -> Services:
 
     network = NetworkService(s.config_dir, s.data_dir / "network-applied.json", bridge_users, **net_args)
     node = NodeService(s.node_name, s.data_dir, runtime, lxc)
-    vms = VMService(vm_repo, runtime, storage, tasks, ct_repo.ids)
+    vms = VMService(vm_repo, runtime, storage, tasks, ct_repo.ids, network.bridge_defined)
     cts = ContainerService(ct_repo, lxc, tasks, vm_repo.ids)
     resources = ResourceService(node, vms, cts, storage, tasks, events)
     return Services(s, events, tasks, runtime, lxc, storage, network, node, vms, cts, resources, fake_net)
