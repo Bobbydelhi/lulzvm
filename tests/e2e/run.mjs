@@ -170,7 +170,7 @@ async function main() {
     await page.waitForSelector('#resource-tree li.x-tree-node');
     await sleep(500);
     noProblems(page); await page.context().close();
-  }, { xfail: 'static/js/main.js parseHash: decodeURIComponent throws URIError on a malformed hash' });
+  });
 
   await test('VM lifecycle: create, start, console, shutdown, hardware, remove', async () => {
     const page = await openPage(browser, server);
@@ -254,7 +254,7 @@ async function main() {
     await page.waitForSelector('tr.x-prop:has-text("edited by e2e")', { timeout: 5000 });
     assert((await (await server.api('GET', '/vms/101')).json()).description === 'edited by e2e', 'saved on the server');
     noProblems(page); await page.context().close();
-  }, { xfail: 'static/js/views/options.js editField: the OK button has no value, so done resolves undefined and nothing is saved' });
+  });
 
   await test('wizard validation: bad name, taken ID, advanced tab, no request until Finish', async () => {
     const page = await openPage(browser, server);
@@ -298,7 +298,7 @@ async function main() {
     await expectIdle(page, server);
     await server.api('POST', '/vms/102/stop?force=true'); await expectIdle(page, server);
     noProblems(page); await page.context().close();
-  }, { xfail: 'static/js/tasks.js guestAction: no re-entrancy guard, second click shows a 409 error box' });
+  });
 
   await test('CT wizard creates a container and starts it', async () => {
     const page = await openPage(browser, server);

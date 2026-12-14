@@ -22,7 +22,7 @@ export function editField({ title, label, type = 'text', value, min, max, hint, 
     buttons: [
       { text: 'Cancel', value: undefined },
       {
-        text: 'OK', primary: true, id: 'btn-edit-ok',
+        text: 'OK', value: true, primary: true, id: 'btn-edit-ok',
         onClick: w => {
           clearFieldErrors(form);
           if (type !== 'checkbox' && !control.checkValidity()) { setFieldError(row, control.validationMessage); return false; }
@@ -33,7 +33,7 @@ export function editField({ title, label, type = 'text', value, min, max, hint, 
     ],
   });
   form.addEventListener('submit', e => { e.preventDefault(); win.el.querySelector('#btn-edit-ok').click(); });
-  return win.done.then(v => (v === undefined ? undefined : win.result));
+  return win.done.then(ok => (ok === true ? win.result : undefined));
 }
 
 /*

@@ -71,6 +71,7 @@ export function createPoller(fn, interval, { onError, onRecover } = {}) {
   let timer = null;
   let active = false;
   let busy = false;
+  let rerun = false;
   let fails = 0;
 
   function schedule() {
@@ -81,7 +82,8 @@ export function createPoller(fn, interval, { onError, onRecover } = {}) {
   }
 
   async function run() {
-    if (!active || busy) return;
+    if (!active) return;
+    if (busy) { rerun = true; return; }
     clearTimeout(timer);
     busy = true;
     try {
@@ -93,7 +95,7 @@ export function createPoller(fn, interval, { onError, onRecover } = {}) {
       if (onError) onError(err, fails);
     } finally {
       busy = false;
-      schedule();
+      if (rerun) { rerun = false; run(); } else schedule();
     }
   }
 

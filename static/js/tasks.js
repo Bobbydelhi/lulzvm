@@ -153,7 +153,11 @@ export function mountTaskHistory(panel, query) {
 const KIND = { qemu: 'VM', lxc: 'CT' };
 const API = { qemu: 'vms', lxc: 'containers' };
 
+const inFlight = new Set();
+
 export async function guestAction(res, action) {
+  const key = res.type + res.vmid;
+  if (inFlight.has(key)) return false;
   const kind = KIND[res.type];
   const name = `${kind} ${res.vmid} (${res.name})`;
   const questions = {
@@ -162,10 +166,10 @@ export async function guestAction(res, action) {
     reboot: `Do you really want to reboot ${name}?`,
     remove: `Are you sure you want to remove ${name}? All its disks owned by the guest will be destroyed.`,
   };
-  if (questions[action] && !await confirmBox(questions[action], { danger: action === 'remove' || action === 'stop', title: 'Confirm' })) return false;
-
-  const base = `/${API[res.type]}/${res.vmid}`;
+  inFlight.add(key);
   try {
+    if (questions[action] && !await confirmBox(questions[action], { danger: action === 'remove' || action === 'stop', title: 'Confirm' })) return false;
+    const base = `/${API[res.type]}/${res.vmid}`;
     let result;
     if (action === 'remove') result = await api.del(base, res.type === 'qemu' ? { purge: true } : undefined);
     else if (action === 'stop') result = await api.post(base + '/stop', undefined, { force: true });
@@ -176,5 +180,7 @@ export async function guestAction(res, action) {
   } catch (err) {
     await errorBox(err);
     return false;
+  } finally {
+    inFlight.delete(key);
   }
 }

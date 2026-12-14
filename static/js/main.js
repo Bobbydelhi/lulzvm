@@ -20,7 +20,12 @@ let tabs = null;
 let view = null;
 
 function parseHash() {
-  const parts = location.hash.replace(/^#/, '').split('/').filter(Boolean).map(decodeURIComponent);
+  let parts;
+  try {
+    parts = location.hash.replace(/^#/, '').split('/').filter(Boolean).map(decodeURIComponent);
+  } catch {
+    parts = [];
+  }
   const type = VIEWS[parts[0]] ? parts[0] : 'dc';
   if (type === 'dc') return { type, id: 'dc', tab: parts[1] || 'summary' };
   return { type, id: parts[1], tab: parts[2] || 'summary' };
