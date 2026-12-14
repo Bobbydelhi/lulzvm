@@ -24,17 +24,15 @@ a { color: var(--x-accent-dark); }
 
 :focus-visible { outline: var(--x-focus); outline-offset: 0; }
 
-/* scrollbars */
-* { scrollbar-width: thin; scrollbar-color: #b5b5b5 #eeeeee; }
+* { scrollbar-width: thin; scrollbar-color: var(--x-scroll-thumb) var(--x-scroll-track); }
 ::-webkit-scrollbar { width: 12px; height: 12px; }
-::-webkit-scrollbar-track { background: #eeeeee; }
-::-webkit-scrollbar-thumb { background: #b5b5b5; border: 2px solid #eeeeee; border-radius: 3px; }
+::-webkit-scrollbar-track { background: var(--x-scroll-track); }
+::-webkit-scrollbar-thumb { background: var(--x-scroll-thumb); border: 2px solid var(--x-scroll-track); border-radius: 3px; }
 ::-webkit-scrollbar-thumb:hover { background: #9a9a9a; }
 
 ::selection { background: var(--x-sel-bg); }
 
-/* utilities */
-/* doubled class: must beat component rules that set their own display */
+/* doubled class so it beats components that set their own display */
 body .is-hidden.is-hidden { display: none; }
 .mono { font-family: var(--x-mono); font-size: var(--x-fs); }
 .num { font-variant-numeric: tabular-nums; text-align: right; }

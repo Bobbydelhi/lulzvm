@@ -1,10 +1,6 @@
 import { h } from '../util.js';
 
-/*
- * tabs: [{ id, label }]. render(id, panel) fills the active panel and may
- * return { destroy }. Switching tabs calls onSelect(id); the caller decides
- * whether that re-renders (route change) or not.
- */
+/* tabs: [{ id, label, fill? }]; fill makes the panel as tall as the tab body. render(id, panel) may return { destroy }. */
 export function createTabs({ strip, body, tabs, active, onSelect, render }) {
   let current = null;
   let instance = null;
@@ -28,7 +24,7 @@ export function createTabs({ strip, body, tabs, active, onSelect, render }) {
         requestAnimationFrame(() => buttons.get(target.id)?.focus());
       },
     }, t.label);
-    const panel = h('div', { class: 'x-tabpanel', role: 'tabpanel', id: 'panel-' + t.id, 'aria-labelledby': id });
+    const panel = h('div', { class: ['x-tabpanel', t.fill && 'x-tabpanel--fill'], role: 'tabpanel', id: 'panel-' + t.id, 'aria-labelledby': id });
     buttons.set(t.id, btn);
     panels.set(t.id, panel);
     strip.append(btn);

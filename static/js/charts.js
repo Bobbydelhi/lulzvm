@@ -26,20 +26,17 @@ function points(s) {
 
 /**
  * series: [{ name, color?, data: [{t, v}] | [[t, v]], fill? }]
- * opts:   { min = 0, max?, format = String, height? }
+ * opts:   { min = 0, max?, format = String }; the canvas size comes from CSS
  * `max` fixes the top of the scale; otherwise it follows the data.
  */
 export function drawLineChart(canvas, series, opts = {}) {
-  const width = canvas.clientWidth || Number(canvas.getAttribute('width')) || 480;
-  if (!canvas.dataset.height) canvas.dataset.height = String(opts.height || canvas.getAttribute('height') || 120);
-  const height = Number(canvas.dataset.height);
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
   const dpr = window.devicePixelRatio || 1;
 
   const bw = Math.round(width * dpr), bh = Math.round(height * dpr);
   if (canvas.width !== bw) canvas.width = bw;
   if (canvas.height !== bh) canvas.height = bh;
-  canvas.style.width = '100%';
-  canvas.style.height = height + 'px';
 
   const ctx = canvas.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

@@ -21,7 +21,7 @@ export function nodeSummary(el, { route }) {
   const root = gauge('HD space (root)');
   const swap = gauge('SWAP usage');
   const graphs = h('div');
-  const note = h('p', { class: 'x-muted is-hidden' });
+  const note = h('p', { class: 'x-note is-hidden' });
   el.replaceChildren(twoColumns(panel('Status', props.el, cpu.el, mem.el, root.el, swap.el, note), graphs));
 
   const poller = createPoller(async () => {
@@ -69,7 +69,7 @@ export function guestSummary(el, { get, route }) {
   const cpu = gauge('CPU usage');
   const mem = gauge('Memory usage');
   const graphs = h('div');
-  const note = h('p', { class: 'x-muted is-hidden' });
+  const note = h('p', { class: 'x-note is-hidden' });
   el.replaceChildren(twoColumns(panel('Status', props.el, cpu.el, mem.el, note), graphs));
 
   let detail = null;

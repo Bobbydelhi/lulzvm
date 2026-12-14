@@ -18,18 +18,21 @@ export function createGrid({ columns, rowId = r => r.id, rowClass, rowData, tabl
   let lastSig = null;
   let sort = sortKey ? { key: sortKey, dir: sortDir } : null;
 
+  function sortBy(key) {
+    sort = { key, dir: sort && sort.key === key && sort.dir === 'asc' ? 'desc' : 'asc' };
+    renderHead();
+    renderBody();
+  }
+
   function renderHead() {
     thead.replaceChildren(h('tr', { role: 'row' }, columns.map(c => {
       const sortable = c.sort !== false && c.sort !== undefined;
       const th = h('th', {
         class: [c.num && 'num', sortable && 'is-sortable', sort && sort.key === c.key && 'is-sorted-' + sort.dir],
-        role: 'columnheader', scope: 'col',
+        role: 'columnheader', scope: 'col', tabindex: sortable ? '0' : null,
         'aria-sort': sort && sort.key === c.key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : null,
-        onclick: sortable ? () => {
-          sort = { key: c.key, dir: sort && sort.key === c.key && sort.dir === 'asc' ? 'desc' : 'asc' };
-          renderHead();
-          renderBody();
-        } : null,
+        onclick: sortable ? () => sortBy(c.key) : null,
+        onkeydown: sortable ? e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sortBy(c.key); } } : null,
       }, c.title);
       return th;
     })));

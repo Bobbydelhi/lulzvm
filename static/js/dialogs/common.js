@@ -34,10 +34,10 @@ export function readInt(fieldEl, { min, max }) {
   return n;
 }
 
-export function readName(fieldEl, what) {
+export function readName(fieldEl) {
   const v = fieldEl.control.value.trim();
   if (!DNS_NAME.test(v)) {
-    setFieldError(fieldEl, `${what} Use letters, digits, dots and hyphens; start with a letter or digit`);
+    setFieldError(fieldEl, 'Use letters, digits, dots and hyphens; start with a letter or digit');
     return null;
   }
   return v;

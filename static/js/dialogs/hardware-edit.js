@@ -1,6 +1,6 @@
 import { h } from '../util.js';
 import { api } from '../api.js';
-import { openWindow, errorBox, msgbox, checkbox, setFieldError, clearFieldErrors } from '../ui/window.js';
+import { openWindow, errorBox, msgbox, msgboxBody, checkbox, setFieldError, clearFieldErrors } from '../ui/window.js';
 import {
   form, textField, numField, selectField, readInt, enterSubmits, loadCluster, loadBridges,
   poolsWith, isoContent, setOptions, BUSES, NIC_MODELS, CACHE_MODES, FORMATS, CPU_TYPES, MAC,
@@ -160,7 +160,7 @@ function removeForm(vm, type, id) {
   return {
     title: 'Confirm',
     remove: true,
-    fields: [h('div', { class: 'x-msgbox-body' }, h('span', { class: 'x-msgbox-icon x-icon--question' }), h('div', { class: 'x-msgbox-text' }, `Are you sure you want to remove ${what}?`)), ...nodes],
+    fields: [msgboxBody('question', `Are you sure you want to remove ${what}?`), ...nodes],
     async submit() { await request(); return true; },
   };
 }

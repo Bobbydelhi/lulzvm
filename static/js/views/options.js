@@ -76,7 +76,9 @@ export function propertyTab(el, { url, load, notice }) {
   }
 
   props.onActivate(edit);
-  el.replaceChildren(toolbar(bEdit, h('span', { class: 'x-toolbar-fill' }), bReload), notice && h('p', { class: 'x-muted' }, notice), h('div', { class: 'x-panel-body' }, props.el));
+  el.replaceChildren(toolbar(bEdit, h('span', { class: 'x-toolbar-fill' }), bReload));
+  if (notice) el.append(h('p', { class: 'x-note' }, notice));
+  el.append(props.el);
   refresh();
   return { refresh };
 }

@@ -1,4 +1,3 @@
-/* forms.css - .x-form .x-field .x-input */
 .x-form { font-size: var(--x-fs); color: var(--x-fg); }
 .x-field {
   position: relative;
@@ -35,7 +34,7 @@
 .x-field > .x-input { flex: 1 1 160px; max-width: 320px; }
 .x-input:hover { border-color: var(--x-muted); }
 .x-input:focus {
-  outline: 1px dotted var(--x-accent);
+  outline: var(--x-focus);
   outline-offset: 1px;
   border-color: var(--x-accent);
 }
@@ -43,11 +42,8 @@
 
 select.x-input {
   padding-right: 20px;
-  background-image:
-    linear-gradient(45deg, transparent 50%, var(--x-muted) 50%),
-    linear-gradient(135deg, var(--x-muted) 50%, transparent 50%);
-  background-position: calc(100% - 9px) 9px, calc(100% - 5px) 9px;
-  background-size: 4px 4px, 4px 4px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M0 0h8L4 5z' fill='%236b6b6b'/%3E%3C/svg%3E");
+  background-position: right 6px center;
   background-repeat: no-repeat;
 }
 textarea.x-input { height: auto; min-height: 54px; resize: vertical; line-height: 15px; }
@@ -64,17 +60,15 @@ input.x-input[type="search"]::-webkit-search-cancel-button { appearance: none; }
   cursor: default;
 }
 
-/* Invalid */
 .x-field.is-invalid > .x-input { border-color: var(--x-crit); }
-.x-field.is-invalid > .x-label { color: var(--x-crit); }
+.x-field.is-invalid > .x-label { color: var(--x-crit-text); }
 .x-field-error {
-  flex: 0 0 100%;
+  flex: 0 0 calc(100% - 130px);
   margin: 1px 0 0 130px;
-  color: var(--x-crit);
+  color: var(--x-crit-text);
   font-size: var(--x-fs-sm);
 }
 
-/* Checkbox / radio */
 .x-checkbox,
 .x-radio {
   display: inline-flex;
@@ -91,43 +85,11 @@ input.x-input[type="search"]::-webkit-search-cancel-button { appearance: none; }
   accent-color: var(--x-accent);
 }
 .x-checkbox input:focus-visible,
-.x-radio input:focus-visible { outline: 1px dotted var(--x-accent); outline-offset: 1px; }
+.x-radio input:focus-visible { outline: var(--x-focus); outline-offset: 1px; }
 .x-checkbox input:disabled + span,
 .x-radio input:disabled + span { color: var(--x-muted); }
 .x-field > .x-checkbox:first-child { margin-left: 130px; }
 
-/* Spinner: input numerico + botones opcionales */
-.x-spinner { display: inline-flex; align-items: stretch; }
-.x-spinner > .x-input { width: 70px; border-right: 0; }
-.x-spinner-btns { display: flex; flex-direction: column; width: 16px; }
-.x-spinner-btn {
-  flex: 1;
-  padding: 0;
-  border: 1px solid var(--x-border);
-  background: var(--x-head-bg);
-  position: relative;
-  cursor: default;
-}
-.x-spinner-btn + .x-spinner-btn { border-top: 0; }
-.x-spinner-btn:hover { background: var(--x-hover-bg); }
-.x-spinner-btn::before {
-  content: "";
-  position: absolute;
-  left: 4px;
-  top: 50%;
-  margin-top: -2px;
-  border-left: 3px solid transparent;
-  border-right: 3px solid transparent;
-  border-bottom: 3px solid var(--x-fg);
-}
-.x-spinner-btn--down::before { border-bottom: 0; border-top: 3px solid var(--x-fg); }
-
-/* Fieldset (la base viene de components.css; aqui el uso dentro de forms) */
-.x-form .x-fieldset { margin: 6px 0 8px; padding: 6px 8px 2px; border: 1px solid var(--x-border); border-radius: 0; }
-.x-form .x-fieldset > legend { padding: 0 4px; color: var(--x-accent-dark); font-weight: bold; }
-
-.x-form-row { display: flex; gap: 12px; }
-.x-form-row > .x-field { flex: 1; }
-.x-form-row > .x-field > .x-label { flex-basis: 80px; width: 80px; }
-.x-field--inline > .x-label { flex-basis: auto; width: auto; }
-.x-form hr { border: 0; border-top: 1px solid var(--x-border-light); margin: 8px 0; }
+.x-form .x-gauge-row { padding: 0; }
+.x-form .x-gauge-label { flex-basis: 130px; padding-right: 8px; }
+.x-form hr { margin: 8px 0; border: 0; border-top: 1px solid var(--x-border-light); }

@@ -26,7 +26,7 @@ def check_iso_header(header: bytes) -> None:
 
 def safe_name(name: str) -> str:
     """Reject anything but a plain, non-hidden file name."""
-    if not name or name.startswith(".") or "/" in name or "\\" in name or "\x00" in name or name in (".", ".."):
+    if not name or len(name) > 128 or name.startswith(".") or name in (".", "..") or any(c in name for c in "/\\\x00"):
         raise BadRequest(f"Invalid file name: {name!r}")
     return name
 
@@ -138,6 +138,9 @@ class StorageService:
             await self.imager(target, fmt.value, size_gb)
         except FileExistsError:
             raise Conflict(f"{pool_id}:{filename} already exists") from None
+        except OSError as exc:
+            target.unlink(missing_ok=True)
+            raise OperationFailed(f"Cannot create {pool_id}:{filename}: {exc.strerror or exc}") from exc
         except BaseException:
             target.unlink(missing_ok=True)
             raise

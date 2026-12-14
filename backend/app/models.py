@@ -128,8 +128,8 @@ class CreateVMRequest(BaseModel):
     cpu_type: CpuType = CpuType.host
     machine: Machine = Machine.q35
     bios: Bios = Bios.seabios
-    disks: list[Disk] | None = None
-    nics: list[Nic] | None = None
+    disks: list[Disk] | None = Field(default=None, max_length=64)
+    nics: list[Nic] | None = Field(default=None, max_length=32)
     disk_gb: int | None = Field(default=None, ge=1, le=32768)
     bridge: str | None = Field(default=None, pattern=IFACE)
     cdrom: str | None = Field(default=None, pattern=FILE_NAME)
@@ -239,3 +239,11 @@ class BridgeConfig(BaseModel):
 
 class NetworkConfig(BaseModel):
     bridges: list[BridgeConfig] = Field(default_factory=list)
+
+    @field_validator("bridges")
+    @classmethod
+    def _unique(cls, value: list[BridgeConfig]) -> list[BridgeConfig]:
+        names = [b.name for b in value]
+        if len(set(names)) != len(names):
+            raise ValueError("Duplicate bridge names")
+        return value

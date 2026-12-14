@@ -1,3 +1,5 @@
+import json
+import logging
 import secrets
 
 from fastapi import HTTPException, Request, WebSocket
@@ -8,6 +10,7 @@ CSP = (
     "connect-src 'self' ws: wss:; object-src 'none'; base-uri 'self'; "
     "form-action 'self'; frame-ancestors 'none'"
 )
+log = logging.getLogger("lulzvm")
 _MUTATING = {"POST", "PUT", "PATCH", "DELETE"}
 
 
@@ -19,7 +22,7 @@ def _token(headers) -> str:
 
 
 def _valid(provided: str, key: str) -> bool:
-    return bool(provided) and secrets.compare_digest(provided, key)
+    return bool(provided) and secrets.compare_digest(provided.encode(), key.encode())
 
 
 def is_authenticated(request: Request) -> bool:
@@ -66,4 +69,21 @@ class SecurityHeaders:
                     headers.append((b"cache-control", b"no-store"))
             await send(message)
 
-        await self.app(scope, receive, send_with_headers)
+        started = False
+
+        async def tracking_send(message: Message) -> None:
+            nonlocal started
+            started = started or message["type"] == "http.response.start"
+            await send_with_headers(message)
+
+        try:
+            await self.app(scope, receive, tracking_send)
+        except Exception:
+            # Answer 500 here: letting it bubble makes uvicorn drop the keep-alive connection.
+            log.exception("Unhandled error on %s %s", scope["method"], path)
+            if started:
+                raise
+            body = json.dumps({"detail": "Internal server error"}).encode()
+            await tracking_send({"type": "http.response.start", "status": 500, "headers": [
+                (b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())]})
+            await tracking_send({"type": "http.response.body", "body": body})

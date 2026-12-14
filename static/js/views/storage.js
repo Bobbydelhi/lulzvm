@@ -1,5 +1,5 @@
 import { api } from '../api.js';
-import { h, fmtBytes, fmtDate, pct, createPoller, setShown } from '../util.js';
+import { h, fmtBytes, fmtDate, pct, createPoller } from '../util.js';
 import { createGrid } from '../ui/grid.js';
 import { errorBox, confirmBox, select } from '../ui/window.js';
 import { on } from '../store.js';
@@ -55,7 +55,7 @@ function contentTab(el, { get }) {
     const none = !grid.getSelected();
     bRemove.disabled = none;
     bRemove.classList.toggle('is-disabled', none);
-    setShown(bUpload, kind.value === 'iso');
+    bUpload.classList.toggle('is-hidden', kind.value !== 'iso');
   }
 
   el.replaceChildren(

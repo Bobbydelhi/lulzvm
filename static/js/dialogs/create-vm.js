@@ -25,7 +25,6 @@ export async function openCreateVm() {
   const isoPools = poolsWith(env.pools, 'iso');
   const diskPools = poolsWith(env.pools, 'images');
 
-  // General
   const fNode = textField('Node:', { value: env.node, readOnly: true });
   const fVmid = numField('VM ID:', { value: nextid.vmid, min: 100, max: 999999999 }, { required: true });
   const fName = textField('Name:', { maxlength: 63, autocomplete: 'off', spellcheck: 'false' }, { required: true });
@@ -35,7 +34,6 @@ export async function openCreateVm() {
   fBoot.classList.add('x-adv');
   const pGeneral = form(fNode, fVmid, fName, fDesc, fBoot);
 
-  // OS
   const mediaIso = h('input', { type: 'radio', name: 'vm-media', value: 'iso', checked: isoPools.length > 0, disabled: !isoPools.length });
   const mediaNone = h('input', { type: 'radio', name: 'vm-media', value: 'none', checked: !isoPools.length });
   const fMedia = h('div', { class: 'x-field', role: 'radiogroup', 'aria-labelledby': 'vm-media-label' },
@@ -71,12 +69,10 @@ export async function openCreateVm() {
   fOsType.control.addEventListener('change', () => setOptions(fOsVer.control, OS_VERSIONS[fOsType.control.value]));
   loadIsos().then(syncMedia);
 
-  // System
   const fMachine = selectField('Machine:', [{ value: 'q35', label: 'q35' }, { value: 'pc', label: 'Default (i440fx)' }], { value: 'q35' });
   const fBios = selectField('BIOS:', [{ value: 'seabios', label: 'Default (SeaBIOS)' }, { value: 'ovmf', label: 'OVMF (UEFI)' }], { value: 'seabios' });
   const pSystem = form(fMachine, fBios);
 
-  // Disks
   const fBus = selectField('Bus/Device:', BUSES, { value: 'virtio' });
   const fStorage = selectField('Storage:', diskPools.map(p => ({ value: p.storage, label: p.storage })), {}, { required: true });
   if (!diskPools.length) setOptions(fStorage.control, [], 'No storage for disk images');
@@ -87,7 +83,6 @@ export async function openCreateVm() {
   fCache.classList.add('x-adv');
   const pDisks = form(fBus, fStorage, fSize, fFormat, fCache);
 
-  // CPU
   const fSockets = numField('Sockets:', { value: 1, min: 1, max: 16 }, { required: true });
   const fCores = numField('Cores:', { value: 1, min: 1, max: 512 }, { required: true });
   const fCpuType = selectField('Type:', CPU_TYPES, { value: 'host' });
@@ -98,11 +93,9 @@ export async function openCreateVm() {
   updTotal();
   const pCpu = form(fSockets, fCores, fCpuType, fTotal);
 
-  // Memory
   const fMem = numField('Memory (MiB):', { value: 2048, min: 32, max: 1048576, step: 128 }, { required: true });
   const pMem = form(fMem);
 
-  // Network
   const noNet = checkbox('No network device', { checked: !bridges.length });
   const fBridge = selectField('Bridge:', bridges, {});
   if (!bridges.length) setOptions(fBridge.control, [], 'No bridge defined');
@@ -116,7 +109,6 @@ export async function openCreateVm() {
   syncNet();
   const pNet = form(noNet, fBridge, fVlan, fModel, fMac);
 
-  // Confirm
   const confirmBody = h('div');
   const pConfirm = h('div', { class: 'x-form' }, confirmBody);
 
@@ -178,7 +170,7 @@ export async function openCreateVm() {
           }
           return id;
         },
-        () => readName(fName, 'Name')),
+        () => readName(fName)),
     },
     {
       id: 'os', title: 'OS', page: pOs,

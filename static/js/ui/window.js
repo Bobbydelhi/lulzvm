@@ -1,24 +1,4 @@
-/*
- * Modal windows, message boxes, popup menus and form-field helpers.
- *
- * openWindow({ title, body, cls, buttons, footer, closable, onClose, initialFocus })
- *   Opens .x-window inside #modal-root. cls is added to the window (e.g.
- *   'x-window--sm'). buttons: [{ text, value, primary, danger, id, onClick }];
- *   clicking one closes the window with `value` unless onClick(win) returns
- *   false. `footer` replaces the button row with a custom node. Esc closes with
- *   undefined when closable (default true). Returns { el, body, footer, close(value), done }
- *   where `done` resolves with the close value. Focus is trapped while the
- *   window is on top and restored to the opener on close.
- * msgbox({ type, title, text, buttons, defaultButton }) -> Promise<label>
- *   type: error | info | question | warning. buttons: array of labels.
- * errorBox(err, title)           -> Promise (shows ApiError.detail or message)
- * confirmBox(text, { title, danger, yes, no }) -> Promise<boolean>
- * showMenu(items, { x, y, anchor, onClose }) -> { close }
- *   items: [{ label, icon, disabled, onClick }] or { sep: true }.
- * field(label, control, { required, hint, id }) -> .x-field element; el.control is the input.
- * input(attrs) / select(options, attrs) / checkbox(label, attrs) -> checkbox.control is the <input>.
- * setFieldError(fieldEl, message) / clearFieldErrors(root)
- */
+/* Modal windows, message boxes, popup menus and form-field helpers. */
 import { h, icon } from '../util.js';
 
 const stack = [];
@@ -91,12 +71,16 @@ export function openWindow({ title, body, cls = '', buttons = [], footer, closab
   return handle;
 }
 
+export function msgboxBody(type, text) {
+  const lines = String(text).split('\n');
+  return h('div', { class: 'x-msgbox-body' },
+    h('span', { class: 'x-msgbox-icon x-icon--' + type, 'aria-hidden': 'true' }),
+    h('div', { class: 'x-msgbox-text' }, lines.flatMap((l, i) => (i ? [h('br'), l] : [l]))));
+}
+
 export function msgbox({ type = 'info', title, text, buttons = ['OK'], defaultButton }) {
   const titles = { error: 'Error', info: 'Information', question: 'Confirm', warning: 'Warning' };
-  const lines = String(text).split('\n');
-  const body = h('div', { class: 'x-msgbox-body' },
-    h('span', { class: 'x-msgbox-icon x-icon--' + type }),
-    h('div', { class: 'x-msgbox-text' }, lines.flatMap((l, i) => (i ? [h('br'), l] : [l]))));
+  const body = msgboxBody(type, text);
   const win = openWindow({
     title: title || titles[type], body, role: 'alertdialog',
     cls: 'x-window--sm x-msgbox',
@@ -112,11 +96,8 @@ export function errorBox(err, title) {
 }
 
 export async function confirmBox(text, { title = 'Confirm', danger = false, yes = 'Yes', no = 'No' } = {}) {
-  const body = h('div', { class: 'x-msgbox-body' },
-    h('span', { class: 'x-msgbox-icon x-icon--question' }),
-    h('div', { class: 'x-msgbox-text' }, text));
   const win = openWindow({
-    title, body, role: 'alertdialog', cls: 'x-window--sm x-msgbox',
+    title, body: msgboxBody('question', text), role: 'alertdialog', cls: 'x-window--sm x-msgbox',
     buttons: [{ text: yes, value: true, primary: !danger, danger }, { text: no, value: false, primary: danger }],
   });
   return (await win.done) === true;
@@ -166,7 +147,6 @@ export function showMenu(items, { x = 0, y = 0, anchor, onClose } = {}) {
   const r = anchor ? anchor.getBoundingClientRect() : null;
   const px = r ? r.left : x;
   const py = r ? r.bottom : y;
-  list.style.position = 'fixed';
   list.style.left = Math.max(0, Math.min(px, window.innerWidth - list.offsetWidth - 2)) + 'px';
   list.style.top = Math.max(0, Math.min(py, window.innerHeight - list.offsetHeight - 2)) + 'px';
   openMenu = api;

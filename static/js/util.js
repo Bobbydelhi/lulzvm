@@ -26,13 +26,7 @@ export function append(el, kids) {
   return el;
 }
 
-/* .x-btn sets its own display, which beats .is-hidden, so buttons need the CSSOM too */
-export function setShown(el, shown) {
-  el.classList.toggle('is-hidden', !shown);
-  el.style.display = shown ? '' : 'none';
-}
-
-export const icon = name => h('span', { class: 'x-icon x-icon--' + name });
+export const icon = name => h('span', { class: 'x-icon x-icon--' + name, 'aria-hidden': 'true' });
 
 const UNITS = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB'];
 export function fmtBytes(n) {

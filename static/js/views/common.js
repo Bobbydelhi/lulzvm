@@ -127,8 +127,8 @@ const GRAPHS = [
 
 export function mountGraphs(container, url) {
   const cells = GRAPHS.map(g => {
-    const canvas = h('canvas', { class: 'x-chart', width: 480, height: 120, role: 'img', 'aria-label': g.title + ' over time' });
-    const note = h('p', { class: 'x-muted is-hidden' });
+    const canvas = h('canvas', { class: 'x-chart', role: 'img', 'aria-label': g.title + ' over time' });
+    const note = h('p', { class: 'x-note is-hidden' });
     return { g, canvas, note, panel: panel(g.title, canvas, note) };
   });
   container.replaceChildren(...cells.map(c => c.panel));

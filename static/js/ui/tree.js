@@ -32,7 +32,7 @@ export function createTree({ ul, onSelect, onContext }) {
     const li = h('li', { class: 'x-tree-node', role: 'treeitem', tabindex: '-1', dataset: { key: spec.key, type: spec.type, id: spec.id } },
       h('div', { class: 'x-tree-row' },
         h('span', { class: 'x-tree-toggle' }),
-        h('span', { class: 'x-icon x-icon--' + spec.icon }),
+        h('span', { class: 'x-icon x-icon--' + spec.icon, 'aria-hidden': 'true' }),
         h('span', { class: 'x-tree-id' }),
         h('span', { class: 'x-tree-label' })));
     return li;

@@ -34,7 +34,7 @@
   <div id="splitter-v" class="x-splitter x-splitter--v" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Resize tree"></div>
   <main id="content-panel" class="x-content">
     <div id="content-header" class="x-toolbar x-toolbar--title">
-      <button id="btn-tree-toggle" class="x-btn x-btn--flat" type="button" aria-label="Toggle resource tree" aria-controls="tree-panel">Tree</button>
+      <button id="btn-tree-toggle" class="x-btn x-btn--flat x-btn--tree" type="button" aria-label="Toggle resource tree" aria-controls="tree-panel"></button>
       <span id="content-title" class="x-toolbar-title"></span>
       <span class="x-toolbar-fill"></span>
       <div id="content-actions" class="x-toolbar-group"></div>
@@ -44,7 +44,7 @@
   </main>
 </div>
 <div id="splitter-h" class="x-splitter x-splitter--h" role="separator" aria-orientation="horizontal" tabindex="0" aria-label="Resize task panel"></div>
-<section id="task-panel" class="x-panel x-task-panel">
+<section id="task-panel" class="x-panel x-task-panel" aria-label="Tasks and log">
   <div class="x-tabbar" id="task-tabs"><button class="x-tab is-active" type="button" data-tab="tasks">Tasks</button><button class="x-tab" type="button" data-tab="log">Cluster log</button></div>
   <div class="x-grid-wrap"><table id="task-table" class="x-grid"></table></div>
 </section>

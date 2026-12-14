@@ -1,5 +1,5 @@
 import { api, setKey } from './api.js';
-import { createPoller, setShown } from './util.js';
+import { createPoller } from './util.js';
 import { store, on, loadResources, findGuest, findStorage, findNode, nodeName } from './store.js';
 import { createTree } from './ui/tree.js';
 import { createTabs } from './ui/tabs.js';
@@ -139,26 +139,17 @@ function dragSplitter(el, axis) {
     const step = { ArrowLeft: -16, ArrowUp: 16, ArrowRight: 16, ArrowDown: -16 }[e.key];
     if (!step) return;
     e.preventDefault();
-    apply(axis === 'x' ? size + step : size + step);
+    apply(size + step);
   });
 }
 
 const narrow = window.matchMedia('(max-width: 899px)');
-let treeOpen = false;
 
 function setTreeOpen(open) {
-  treeOpen = open;
-  const collapsed = narrow.matches;
-  setShown($('tree-panel'), !collapsed || open);
-  setShown($('splitter-v'), !collapsed);
-  setShown($('content-panel'), !collapsed || !open);
-  setShown($('btn-tree-toggle'), collapsed);
-  $('btn-tree-toggle').setAttribute('aria-expanded', String(!collapsed || open));
-  $('tree-panel').style.maxWidth = collapsed && open ? 'none' : '';
-  $('tree-panel').style.flexBasis = collapsed && open ? '100%' : '';
+  $('viewport').classList.toggle('is-tree-open', open);
+  $('btn-tree-toggle').setAttribute('aria-expanded', String(open || !narrow.matches));
 }
 
-/* topbar */
 
 async function openDialog(path, fn) {
   try {
@@ -208,7 +199,7 @@ document.addEventListener('keydown', e => {
 
 dragSplitter($('splitter-v'), 'x');
 dragSplitter($('splitter-h'), 'y');
-$('btn-tree-toggle').addEventListener('click', () => setTreeOpen(!treeOpen));
+$('btn-tree-toggle').addEventListener('click', () => setTreeOpen(!$('viewport').classList.contains('is-tree-open')));
 narrow.addEventListener('change', () => setTreeOpen(false));
 setTreeOpen(false);
 

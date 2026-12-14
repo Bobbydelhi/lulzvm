@@ -83,7 +83,7 @@ class TaskManager:
         now = int(time.time())
         pstart = time.monotonic_ns() // 1000 & 0xFFFFFFFF
         while True:
-            safe_id = ident.replace(":", "_")
+            safe_id = re.sub(r"[^A-Za-z0-9._-]", "_", ident)[:64]
             upid = f"UPID:{self.node}:{os.getpid():08X}:{pstart:08X}:{now:08X}:{type_}:{safe_id}:{USER}:"
             if upid not in self._tasks:
                 break
@@ -94,7 +94,7 @@ class TaskManager:
         }
         self._tasks[upid] = task
         self._append_index(task)
-        vmid = int(ident) if ident.isdigit() else None
+        vmid = int(ident) if ident.isascii() and ident.isdigit() else None
         self.events.add(type_, f"{TASK_TITLES[type_].format(ident)}: started", vmid=vmid, upid=upid)
         return task
 
@@ -104,7 +104,7 @@ class TaskManager:
         task.update(status="stopped", exitstatus=error or "OK", endtime=int(time.time()))
         self._append_index(task)
         title = TASK_TITLES[task["type"]].format(task["id"])
-        vmid = int(task["id"]) if task["id"].isdigit() else None
+        vmid = int(task["id"]) if task["id"].isascii() and task["id"].isdigit() else None
         self.events.add(
             task["type"], f"{title}: {'finished' if error is None else 'failed: ' + error}",
             pri="info" if error is None else "error", vmid=vmid, upid=upid,

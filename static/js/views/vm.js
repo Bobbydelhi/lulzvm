@@ -14,8 +14,8 @@ function hardwareRows(vm) {
   const rows = [
     { key: 'memory', icon: 'memory', label: 'Memory', value: fmtBytes(hw.memory_mb * 1048576) },
     { key: 'cpu', icon: 'cpu', label: 'Processors', value: `${hw.cores * hw.sockets} (${hw.sockets} socket${hw.sockets === 1 ? '' : 's'}, ${hw.cores} cores)` },
-    { key: 'bios', label: 'BIOS', value: BIOS[hw.bios] || hw.bios },
-    { key: 'machine', label: 'Machine', value: hw.machine },
+    { key: 'bios', icon: 'cpu', label: 'BIOS', value: BIOS[hw.bios] || hw.bios },
+    { key: 'machine', icon: 'cpu', label: 'Machine', value: hw.machine },
   ];
   for (const d of hw.disks) {
     rows.push({ key: 'disk:' + d.id, icon: 'disk', label: `Hard Disk (${d.id})`, value: `${d.storage}:${d.file}, size=${d.size_gb}G` });
@@ -32,7 +32,7 @@ function hardwareTab(el, { route, get }) {
   let vm = null;
   let rows = [];
   const props = selectableProps(() => sync());
-  const note = h('p', { class: 'x-muted is-hidden' }, 'Hardware can only be changed while the VM is stopped.');
+  const note = h('p', { class: 'x-note is-hidden' }, 'Hardware can only be changed while the VM is stopped.');
   const bAdd = button('Add', { icon: 'add', onClick: e => showMenu([
     { label: 'Hard Disk', icon: 'disk', onClick: () => change('add', 'disk') },
     { label: 'Network Device', icon: 'nic', onClick: () => change('add', 'nic') },
@@ -102,7 +102,7 @@ function optionsTab(el, ctx) {
 
 export default {
   tabs: [
-    { id: 'summary', label: 'Summary' }, { id: 'console', label: 'Console' }, { id: 'hardware', label: 'Hardware' },
+    { id: 'summary', label: 'Summary' }, { id: 'console', label: 'Console', fill: true }, { id: 'hardware', label: 'Hardware' },
     { id: 'options', label: 'Options' }, { id: 'tasks', label: 'Task History' },
   ],
   title: res => `Virtual Machine ${res.vmid} (${res.name}) on node '${res.node}'`,

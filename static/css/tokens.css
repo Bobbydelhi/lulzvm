@@ -9,10 +9,17 @@
   --x-top-fg: #e6e6e6;
   --x-top-h: 36px;
   --x-top-border: #1d1f22;
+  --x-top-muted: #9aa0a6;
+  --x-top-ctl: #3b3f44;
+  --x-top-ctl-border: #55595f;
+  --x-top-ctl-hover: #4a4f55;
 
   --x-bg: #f5f5f5;
   --x-panel-bg: #ffffff;
   --x-fg: #000000;
+  --x-fg-2: #333333;
+  --x-title: #15428b;
+  --x-disabled: #9a9a9a;
   --x-border: #c4c4c4;
   --x-border-light: #dcdcdc;
 
@@ -40,6 +47,10 @@
   --x-btn-bg: #f5f5f5;
   --x-btn-hover: #e6e6e6;
   --x-btn-active: #d8d8d8;
+  --x-btn-border-hover: #a9a9a9;
+  --x-scroll-thumb: #b5b5b5;
+  --x-scroll-track: #eeeeee;
+  --x-console-bg: #000000;
   --x-row-alt: #f7f9fb;
 
   --x-radius: 2px;

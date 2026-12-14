@@ -96,7 +96,7 @@ export async function openCreateCt() {
           }
           return id;
         },
-        () => readName(fName, 'Hostname')),
+        () => readName(fName)),
     },
     {
       id: 'template', title: 'Template', page: pTemplate,

@@ -57,6 +57,22 @@ LULZVM_DEV_FAKE=1 LULZVM_CONFIG_DIR=/tmp/lz/c LULZVM_DATA_DIR=/tmp/lz/d LULZVM_R
   LULZVM_LXC_DIR=/tmp/lz/lxc python -m uvicorn main:app --app-dir backend --port 8006
 ```
 
+### Testing
+
+```bash
+python -m pytest -q tests          # backend, a few seconds, no qemu/LXC needed
+ruff check backend tests
+```
+
+Browser end-to-end tests (Node + Playwright, not a Python dependency) start their own dev-fake server on a free port with throw-away data directories:
+
+```bash
+npm i -g playwright && npx playwright install chromium     # once
+NODE_PATH="$(npm root -g)" node tests/e2e/run.mjs           # add --headed to watch, --only=<text> to filter
+```
+
+The scenarios cover the VM and container lifecycle, console, hardware editing, ISO upload, bridges, task failures (`/api/dev/fail-next`), API-key login, a server outage with recovery, and polling/WebSocket leaks. Known frontend bugs are marked `xfail` in `tests/e2e/run.mjs`: they must keep failing until fixed, then the flag is removed.
+
 Layout: `backend/app/routers` (HTTP), `services` (business rules and tasks), `runtime` (qemu, QMP, LXC and `ip` calls), `storage_repo.py` (TOML files), `dev_fake.py`.
 
 ## License

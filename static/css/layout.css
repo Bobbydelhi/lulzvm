@@ -9,7 +9,7 @@
   color: var(--x-top-fg);
   border-bottom: 1px solid var(--x-top-border);
 }
-/* The logo asset has a light background and a wordmark; show only the mark on a light tile. */
+/* the asset carries a wordmark and a light background: crop to the mark */
 .x-logo {
   height: 28px;
   width: 30px;
@@ -19,23 +19,23 @@
   border-radius: var(--x-radius);
   flex: 0 0 auto;
 }
-.x-brand { font-size: var(--x-fs-lg); font-weight: bold; letter-spacing: 0.2px; color: #ffffff; }
-.x-version { font-size: var(--x-fs-sm); color: #9aa0a6; margin-left: -4px; align-self: flex-end; padding-bottom: 9px; }
+.x-brand { font-size: var(--x-fs-lg); font-weight: bold; letter-spacing: 0.2px; color: var(--x-top-fg); }
+.x-version { font-size: var(--x-fs-sm); color: var(--x-top-muted); margin-left: -4px; align-self: flex-end; padding-bottom: 9px; }
 .x-search { margin-left: 12px; width: 220px; }
 .x-topbar .x-input {
   width: 100%;
   height: 22px;
-  background: #3b3f44;
-  border-color: #50555b;
+  background: var(--x-top-ctl);
+  border-color: var(--x-top-ctl-border);
   color: #ffffff;
 }
-.x-topbar .x-input::placeholder { color: #a5abb1; }
+.x-topbar .x-input::placeholder { color: var(--x-top-muted); }
 .x-topbar .x-input:focus { background: #ffffff; color: #000000; border-color: var(--x-accent); }
-.x-topbar .x-btn { background: #3b3f44; border-color: #55595f; color: #f0f0f0; }
-.x-topbar .x-btn:hover:not([disabled]):not(.is-disabled) { background: #4a4f55; border-color: #6a6f76; }
-.x-topbar .x-btn:active:not([disabled]):not(.is-disabled) { background: #2f3236; }
+.x-topbar .x-btn { background: var(--x-top-ctl); border-color: var(--x-top-ctl-border); color: var(--x-top-fg); }
+.x-topbar .x-btn:hover:not([disabled]):not(.is-disabled) { background: var(--x-top-ctl-hover); }
+.x-topbar .x-btn:active:not([disabled]):not(.is-disabled) { background: var(--x-top-bg); }
 .x-topbar .x-btn--flat { background: transparent; border-color: transparent; }
-.x-topbar .x-btn--flat:hover:not([disabled]):not(.is-disabled) { background: #4a4f55; border-color: #55595f; }
+.x-topbar .x-btn--flat:hover:not([disabled]):not(.is-disabled) { background: var(--x-top-ctl-hover); border-color: var(--x-top-ctl-border); }
 .x-topbar :focus-visible { outline-color: #ffffff; }
 
 .x-viewport {
@@ -78,4 +78,22 @@
 }
 .x-task-panel > .x-grid-wrap { flex: 1 1 0; min-height: 0; overflow: auto; }
 
-#modal-root { position: relative; }
+
+.x-toolbar > .x-btn--tree { display: none; }
+.x-btn--tree::before {
+  content: "";
+  width: 12px;
+  height: 2px;
+  background: currentColor;
+  box-shadow: 0 -4px currentColor, 0 4px currentColor;
+}
+
+/* narrow screens: the tree and the content take turns */
+@media (max-width: 899px) {
+  .x-toolbar > .x-btn--tree { display: inline-flex; }
+  .x-viewport > .x-splitter--v { display: none; }
+  .x-viewport > .x-tree-panel { display: none; }
+  .x-viewport.is-tree-open > .x-tree-panel { display: flex; flex: 1 1 auto; width: auto; max-width: none; }
+  .x-viewport.is-tree-open > .x-content { display: none; }
+  .x-search { width: 140px; margin-left: 4px; }
+}

@@ -1,24 +1,9 @@
 /*
- * Generic multi-step wizard on top of openWindow.
- *
- * openWizard({ title, steps, advanced, startAfter, finishText, onFinish }) -> Promise
- *   steps: [{ id, title, page, advanced, validate, onShow }]
- *     id        data-step value ('general', 'os', ...)
- *     page      Node with the step's form (kept in the DOM, values survive Back/Next)
- *     advanced  step only reachable when the Advanced checkbox is on
- *     validate  () => boolean, called before leaving the step forward; show
- *               errors with setFieldError and return false to stay
- *     onShow    () => void, called each time the step becomes active
- *               (use it to refresh the Confirm summary)
- *   advanced    true to show the Advanced checkbox (#wiz-advanced); fields with
- *               class 'x-adv' are hidden until it is on (via is-hidden)
- *   startAfter  label for the #wiz-start-after checkbox shown on the last page
- *   onFinish    async ({ startAfter }) => result. A throw is shown in a message
- *               box and the wizard stays open; otherwise the wizard closes.
- * Resolves with onFinish's result, or null if the wizard was cancelled.
- * The promise has `.win` (the window handle) once opened.
+ * Multi-step wizard on top of openWindow. steps: [{ id, title, page, advanced, validate, onShow }];
+ * pages keep their values across Back/Next, fields with class x-adv show only with Advanced.
+ * onFinish({ startAfter }) may throw to keep the wizard open. Resolves with its result, or null if cancelled.
  */
-import { h, setShown } from '../util.js';
+import { h } from '../util.js';
 import { openWindow, errorBox, checkbox } from './window.js';
 
 export function openWizard({ title, steps, advanced = false, startAfter, finishText = 'Finish', onFinish }) {
@@ -70,8 +55,8 @@ export function openWizard({ title, steps, advanced = false, startAfter, finishT
     });
     const last = index === lastIndex();
     btnBack.disabled = index === 0;
-    setShown(btnNext, !last);
-    setShown(btnFinish, last);
+    btnNext.classList.toggle('is-hidden', last);
+    btnFinish.classList.toggle('is-hidden', !last);
   }
 
   function go(target) {

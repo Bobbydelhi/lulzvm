@@ -1,4 +1,3 @@
-/* grid.css - table.x-grid, estados, propgrid-independent */
 .x-grid-wrap {
   overflow: auto;
   background: var(--x-panel-bg);
@@ -42,10 +41,9 @@ table.x-grid {
   border-bottom: 1px solid var(--x-head-border);
   border-right: 1px solid var(--x-border-light);
   user-select: none;
-  position: sticky;
 }
 .x-grid thead th:last-child { border-right: 0; }
-.x-grid th.is-sortable { cursor: pointer; padding-right: 18px; position: sticky; }
+.x-grid th.is-sortable { cursor: pointer; padding-right: 18px; }
 .x-grid th.is-sortable:hover { background-image: linear-gradient(var(--x-panel-bg), var(--x-hover-bg)); }
 .x-grid th.is-sorted-asc::after,
 .x-grid th.is-sorted-desc::after {
@@ -65,7 +63,7 @@ table.x-grid {
   background: var(--x-sel-bg);
   border-bottom-color: var(--x-accent);
 }
-.x-grid tbody tr:focus { outline: 1px dotted var(--x-accent); outline-offset: -1px; }
+.x-grid tbody tr:focus { outline: var(--x-focus); outline-offset: -1px; }
 .x-grid tbody tr.is-disabled td { color: var(--x-muted); }
 
 .x-grid th.num,
@@ -74,70 +72,10 @@ table.x-grid {
   font-variant-numeric: tabular-nums;
 }
 .x-grid td .x-icon { vertical-align: middle; margin: -2px 4px 0 0; }
-.x-grid td.is-empty,
 .x-grid .x-grid-empty td {
   text-align: center;
   color: var(--x-muted);
   background: var(--x-panel-bg);
 }
 
-/* Columna de estado: punto + texto */
-.x-status { display: inline-block; white-space: nowrap; }
-.x-status::before {
-  content: "";
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-right: 5px;
-  border-radius: 50%;
-  vertical-align: baseline;
-  background: var(--x-muted);
-}
-.x-status--running::before,
-.x-status--ok::before { background: var(--x-ok); }
-.x-status--stopped::before { background: var(--x-muted); }
-.x-status--paused::before,
-.x-status--warn::before { background: var(--x-warn); }
-.x-status--error::before { background: var(--x-crit); }
-.x-status--error { color: var(--x-crit); }
-.x-status--busy::before {
-  background: transparent;
-  border: 2px solid var(--x-accent);
-  border-right-color: transparent;
-  width: 6px;
-  height: 6px;
-  animation: x-grid-spin 0.8s steps(8) infinite;
-}
-@keyframes x-grid-spin { to { transform: rotate(360deg); } }
-
-/* Tabla de tareas */
-.x-task-row { cursor: default; }
-.x-task-row.is-error td:last-child { color: var(--x-crit); }
-.x-task-row.is-running td:last-child .x-icon { margin-right: 4px; }
-
-/* Progreso inline en celdas */
-.x-grid .x-progress {
-  position: relative;
-  display: block;
-  box-sizing: border-box;
-  height: 16px;
-  min-width: 60px;
-  background: var(--x-gauge-bg);
-  border: 1px solid var(--x-border);
-  border-radius: 0;
-  line-height: 14px;
-  text-align: center;
-  font-size: var(--x-fs-sm);
-  color: var(--x-fg);
-}
-.x-grid .x-progress-bar {
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  background: var(--x-gauge-ok);
-  opacity: 0.55;
-}
-.x-grid .x-progress-text { position: relative; }
-.x-grid .x-progress--warn .x-progress-bar { background: var(--x-gauge-warn); }
-.x-grid .x-progress--crit .x-progress-bar { background: var(--x-gauge-crit); }
+.x-task-row.is-error td:last-child { color: var(--x-crit-text); }
