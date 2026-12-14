@@ -88,8 +88,6 @@
 .x-window--wizard { width: 900px; height: 580px; }
 .x-window--sm { width: 420px; }
 .x-window--task { width: 760px; height: 500px; }
-.x-window--console { width: 80vw; height: 80vh; }
-.x-window--console .x-window-body { padding: 0; background: var(--x-console-bg); }
 
 /* wizard: numbered stepper on top, pages below */
 .x-wizard { display: flex; flex-direction: column; height: 100%; min-height: 0; }

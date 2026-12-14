@@ -1,8 +1,11 @@
-*, *::before, *::after { box-sizing: border-box; }
+*,
+*::before,
+*::after { box-sizing: border-box; }
 
 html { -webkit-text-size-adjust: 100%; }
 
-body.x-body, .x-body {
+body.x-body,
+.x-body {
   margin: 0;
   height: 100vh;
   overflow: hidden;
@@ -15,12 +18,20 @@ body.x-body, .x-body {
   text-rendering: optimizeLegibility;
 }
 
-button, input, select, textarea { font: inherit; color: inherit; margin: 0; }
+button,
+input,
+select,
+textarea { font: inherit; color: inherit; margin: 0; }
 button { cursor: pointer; }
 button[disabled] { cursor: default; }
 table { border-collapse: collapse; border-spacing: 0; }
 ul { margin: 0; padding: 0; list-style: none; }
-h1, h2, h3, h4, p, fieldset { margin: 0; padding: 0; }
+h1,
+h2,
+h3,
+h4,
+p,
+fieldset { margin: 0; padding: 0; }
 img { display: block; }
 
 a { color: var(--x-accent-text); text-underline-offset: 2px; }
@@ -39,11 +50,13 @@ a:hover { text-decoration-thickness: 2px; }
 
 /* doubled class so it beats components that set their own display */
 body .is-hidden.is-hidden { display: none; }
-.mono { font-family: var(--x-mono); font-size: 12px; }
+
 .num { font-variant-numeric: tabular-nums; text-align: right; }
 .x-muted { color: var(--x-muted); }
 .x-spacer { flex: 1 1 auto; }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms; animation-iteration-count: 1; transition-duration: 0.01ms; scroll-behavior: auto; }
+  *,
+*::before,
+*::after { animation-duration: 0.01ms; animation-iteration-count: 1; transition-duration: 0.01ms; scroll-behavior: auto; }
 }

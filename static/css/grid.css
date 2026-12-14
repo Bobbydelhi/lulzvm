@@ -30,8 +30,10 @@ table.x-grid {
   border-bottom: 1px solid var(--x-border-light);
   vertical-align: middle;
 }
-.x-grid th:first-child, .x-grid td:first-child { padding-left: var(--x-pad); }
-.x-grid th:last-child, .x-grid td:last-child { padding-right: var(--x-pad); }
+.x-grid th:first-child,
+.x-grid td:first-child { padding-left: var(--x-pad); }
+.x-grid th:last-child,
+.x-grid td:last-child { padding-right: var(--x-pad); }
 .x-grid tbody tr:last-child td { border-bottom: 0; }
 .x-grid thead th {
   position: sticky;
@@ -68,7 +70,6 @@ table.x-grid {
 .x-grid tbody tr.is-selected td { background: var(--x-sel-bg); }
 .x-grid tbody tr:focus { outline: var(--x-focus); outline-offset: -2px; }
 .x-grid tbody tr.is-disabled td { color: var(--x-muted); }
-.x-grid--compact th, .x-grid--compact td { height: 32px; }
 
 .x-grid th.num,
 .x-grid td.num {
@@ -84,5 +85,6 @@ table.x-grid {
 }
 
 .x-task-row.is-error td:last-child { color: var(--x-crit-text); }
-.x-task-panel .x-grid th, .x-task-panel .x-grid td { height: 32px; font-size: var(--x-fs-sm); }
+.x-task-panel .x-grid th,
+.x-task-panel .x-grid td { height: 32px; font-size: var(--x-fs-sm); }
 .x-task-panel .x-grid thead th { height: 30px; }

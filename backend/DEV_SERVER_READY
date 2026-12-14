@@ -1,9 +1,0 @@
-M0 ready (fake hypervisor, seeded data, port 8006). From /home/user/lulzvm:
-
-rm -rf /tmp/lz && mkdir -p /tmp/lz && LULZVM_DEV_FAKE=1 LULZVM_CONFIG_DIR=/tmp/lz/c LULZVM_DATA_DIR=/tmp/lz/d LULZVM_RUN_DIR=/tmp/lz/r LULZVM_LXC_DIR=/tmp/lz/lxc python -m uvicorn main:app --app-dir backend --port 8006
-
-Seed: VM 100 web01 (running), 101 db01 (running), 102 win11-test (stopped); CT 200 ct-dns (running), 201 ct-cache (stopped);
-pool "local" with debian-12.iso and ubuntu-24.04.iso; bridge lulzbr0. Lifecycle tasks take 1-3 s.
-Mutations need the header "X-Requested-With: XMLHttpRequest". Static files are served from /home/user/lulzvm/static.
-Console: /api/vms/{id}/vnc speaks RFB (fake 800x600 gradient) for running VMs.
-Omit the rm to keep state across restarts. Make the next VM/CT operation fail: POST /api/dev/fail-next?message=Disk%20on%20fire (dev fake only).
