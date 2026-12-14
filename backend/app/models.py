@@ -199,6 +199,7 @@ class UpdateContainerRequest(BaseModel):
     description: str | None = Field(default=None, max_length=4096)
     memory_mb: int | None = Field(default=None, ge=32, le=1_048_576)
     cores: int | None = Field(default=None, ge=1, le=256)
+    bridge: str | None = Field(default=None, pattern=IFACE)
     autostart: bool | None = None
 
 

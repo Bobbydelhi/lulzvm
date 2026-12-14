@@ -50,6 +50,19 @@ def test_lifecycle_and_delete(client):
     assert client.get("/api/containers/200").status_code == 404
 
 
+def test_create_rejects_nonexistent_bridge(client):
+    r = client.post("/api/containers", json={"ctid": 200, "name": "ct200", "bridge": "nosuchbr0"})
+    assert r.status_code == 400
+    assert client.get("/api/containers/200").status_code == 404
+
+
+def test_update_rejects_nonexistent_bridge(client):
+    create_ct(client)
+    r = client.put("/api/containers/200", json={"bridge": "nosuchbr0"})
+    assert r.status_code == 400
+    assert client.get("/api/containers/200").json()["bridge"] == "lulzbr0"
+
+
 def test_unknown_ct_is_404(client):
     assert client.get("/api/containers/999").status_code == 404
     assert client.post("/api/containers/999/start").status_code == 404

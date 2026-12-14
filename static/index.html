@@ -31,7 +31,11 @@
 </header>
 <div id="viewport" class="x-viewport">
   <aside id="tree-panel" class="x-panel x-tree-panel">
-    <div class="x-panel-header"><span class="x-panel-title">Server View</span></div>
+    <div class="x-panel-header">
+      <span class="x-panel-title">Server View</span>
+      <span class="x-spacer"></span>
+      <button id="btn-tree-close" class="x-btn x-btn--flat x-btn--icon" type="button" aria-label="Close resource tree" aria-controls="tree-panel"><span class="x-icon" aria-hidden="true">&times;</span></button>
+    </div>
     <div class="x-panel-body"><ul id="resource-tree" class="x-tree" role="tree"></ul></div>
   </aside>
   <div id="splitter-v" class="x-splitter x-splitter--v" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Resize tree"></div>

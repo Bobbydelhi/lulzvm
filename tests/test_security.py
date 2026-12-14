@@ -44,6 +44,24 @@ def test_api_key_enforcement(make_app):
         assert c.post("/api/vms/100/start").status_code == 401
 
 
+def test_hsts_only_with_trusted_proxy_and_forwarded_https(make_app):
+    with TestClient(make_app()) as c:
+        r = c.get("/api/health")
+        assert "strict-transport-security" not in r.headers
+
+    with TestClient(make_app(trusted_proxies="testclient")) as c:
+        r = c.get("/api/health")
+        assert "strict-transport-security" not in r.headers, "no X-Forwarded-Proto: no HSTS"
+        r = c.get("/api/health", headers={"X-Forwarded-Proto": "https"})
+        assert r.headers["strict-transport-security"] == "max-age=31536000; includeSubDomains"
+        r = c.get("/api/health", headers={"X-Forwarded-Proto": "http"})
+        assert "strict-transport-security" not in r.headers
+
+    with TestClient(make_app(trusted_proxies="10.0.0.1")) as c:
+        r = c.get("/api/health", headers={"X-Forwarded-Proto": "https"})
+        assert "strict-transport-security" not in r.headers, "untrusted proxy IP: no HSTS"
+
+
 def test_errors_are_json_with_detail(client):
     for r in (
         client.get("/api/vms/424242"),

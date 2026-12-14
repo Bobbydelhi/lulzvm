@@ -77,8 +77,11 @@ The UI and the API can be developed without qemu or LXC. In dev-fake mode the hy
 
 ```bash
 LULZVM_DEV_FAKE=1 LULZVM_CONFIG_DIR=/tmp/lz/c LULZVM_DATA_DIR=/tmp/lz/d LULZVM_RUN_DIR=/tmp/lz/r \
-  LULZVM_LXC_DIR=/tmp/lz/lxc python -m uvicorn main:app --app-dir backend --port 8006
+  LULZVM_LXC_DIR=/tmp/lz/lxc python -m uvicorn main:app --app-dir backend --port 8006 \
+  --forwarded-allow-ips=
 ```
+
+`--forwarded-allow-ips=` stops this bare uvicorn command from trusting `X-Forwarded-For`/`X-Forwarded-Proto` from anyone, which otherwise lets a local client dodge the auth rate limit or get a real IP banned by spoofing those headers. The production entry point (`python -m lulzvm`, see [Deploying on a server](docs/DEPLOY.md)) ties this to `LULZVM_TRUSTED_PROXIES` correctly; use it instead of this bare command for anything beyond local development.
 
 ### Testing
 

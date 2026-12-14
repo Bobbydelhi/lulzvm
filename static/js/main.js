@@ -253,6 +253,7 @@ document.addEventListener('keydown', e => {
 dragSplitter($('splitter-v'), 'x');
 dragSplitter($('splitter-h'), 'y');
 $('btn-tree-toggle').addEventListener('click', () => setTreeOpen(!$('viewport').classList.contains('is-tree-open')));
+$('btn-tree-close').addEventListener('click', () => setTreeOpen(false));
 narrow.addEventListener('change', () => setTreeOpen(false));
 setTreeOpen(false);
 

@@ -104,6 +104,7 @@
 .x-task-panel > .x-grid-wrap { flex: 1 1 0; min-height: 0; overflow: auto; }
 
 .x-toolbar > .x-btn--tree { display: none; }
+#btn-tree-close { display: none; }
 .x-btn--tree::before {
   content: "";
   width: 14px;
@@ -120,6 +121,9 @@
   .x-viewport > .x-tree-panel { display: none; }
   .x-viewport.is-tree-open > .x-tree-panel { display: flex; flex: 1 1 auto; width: auto; max-width: none; }
   .x-viewport.is-tree-open > .x-content { display: none; }
+  /* the header button that opened the tree is hidden with the rest of .x-content:
+     surface a close control inside the tree panel itself so it's never unreachable */
+  .x-viewport.is-tree-open #btn-tree-close { display: inline-flex; }
   .x-search { width: 160px; margin-left: 4px; }
   .x-brand, .x-version { display: none; }
 }

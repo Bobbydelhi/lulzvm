@@ -85,7 +85,7 @@
 .x-window-footer .x-btn { min-width: 84px; height: 32px; }
 .x-footer-left { margin-right: auto; }
 
-.x-window--wizard { width: 900px; height: 580px; }
+.x-window--wizard { width: min(900px, 94vw); height: 580px; }
 .x-window--sm { width: 420px; }
 .x-window--task { width: 760px; height: 500px; }
 

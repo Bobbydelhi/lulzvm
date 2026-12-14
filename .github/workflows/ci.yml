@@ -61,6 +61,19 @@ jobs:
           docker compose --env-file "$RUNNER_TEMP/ci.env" -f deploy/docker-compose.proxy.yml config -q
       - name: Image builds
         run: docker build -t lulzvm:ci .
+      - name: Compose smoke test
+        env:
+          LULZVM_API_KEY: ci-dummy-key
+          LULZVM_IMAGE: lulzvm:ci
+        run: |
+          docker compose up -d --wait
+          curl -f http://127.0.0.1:8006/api/health
+      - name: Compose down
+        if: always()
+        env:
+          LULZVM_API_KEY: ci-dummy-key
+          LULZVM_IMAGE: lulzvm:ci
+        run: docker compose down -v
       - name: Image refuses to start without an API key
         run: |
           if docker run --rm lulzvm:ci; then echo "container started without an API key"; exit 1; fi

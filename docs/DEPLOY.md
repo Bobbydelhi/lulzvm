@@ -34,6 +34,8 @@ The installer is idempotent. It installs the system packages (apt or dnf), creat
 
 `DESTDIR=/some/dir ./deploy/install.sh` stages the files under that root without installing packages or touching systemd.
 
+> **Note:** the `release.yml` workflow (tag push → version check → tarball → container image published to GHCR) has only been checked by reading it, not by actually pushing a `vX.Y.Z` tag on GitHub. Before cutting the first real release, confirm: the repository (or organization) grants the workflow's `GITHUB_TOKEN` `contents: write` (to attach the tarball to the GitHub Release) and `packages: write` (to push the image to `ghcr.io/bobbydelhi/lulzvm`); that `backend/app/__init__.py`'s `__version__` matches the tag being pushed, since the workflow aborts otherwise; and that GHCR package visibility/permissions are what you expect once the first image lands.
+
 Layout: program in `/opt/lulzvm`, configuration in `/etc/lulzvm` (`lulzvm.env`, `vms/`, `containers/`, `storage.toml`, `network.toml`), state in `/var/lib/lulzvm` (images, ISOs, UEFI variables, task history), pidfiles and sockets in `/run/lulzvm`. Service logs go to journald: `journalctl -u lulzvm -f`.
 
 ## Configuration
@@ -65,6 +67,8 @@ ReadWritePaths=/mnt/vmstore
 ## Reverse proxy and TLS
 
 Do not expose port 8006 directly: lulzVM speaks plain HTTP. Use [`deploy/Caddyfile.example`](../deploy/Caddyfile.example) (automatic certificates) or [`deploy/nginx.conf.example`](../deploy/nginx.conf.example). Both proxy the VNC WebSocket (`/api/vms/<id>/vnc`), allow ISO uploads above 8 GiB, use long timeouts and forward `X-Forwarded-*`. Then set `LULZVM_TRUSTED_PROXIES=127.0.0.1` (the proxy's address as lulzVM sees it) and restart. The nginx example also rate-limits `/api`.
+
+The app itself also limits failed API-key attempts: 10 invalid keys from the same client IP within 60 seconds get a `429` with `Retry-After` until the window clears, independently of any proxy-level limit. This is an in-memory, per-process counter (it resets on restart and is not shared across replicas), so it is not a substitute for `limit_req` in front of the whole app, just a backstop against key-guessing that reaches the backend. If you also set `limit_req` in nginx (or an equivalent in Caddy), keep it looser than or roughly matched to this budget rather than much stricter — a nginx limit tighter than ~10 req/60s on `/api/*` will make legitimate clients hit the proxy's `429` first and mask the app's own message, while a nginx limit much looser than the app's only matters for non-auth endpoints. There is no need to special-case the API-key path in the proxy config for this to work correctly.
 
 ## API key
 
@@ -157,9 +161,9 @@ This adds Caddy on 80/443 for `LULZVM_DOMAIN` and does not publish the lulzVM po
 ## Security model and limits
 
 - One shared API key grants full control of the host: there are no users, roles or audit trail. The service runs as root, so a key leak is a host compromise. Keep it behind TLS and a firewall.
-- The key is compared in constant time. The app does not rate-limit or lock out; use the proxy for that.
+- The key is compared in constant time. The app also rate-limits repeated failed keys per client IP (10 failures / 60s, in-memory, per process); see [Reverse proxy and TLS](#reverse-proxy-and-tls) for how this interacts with a proxy-level `limit_req`. This limiter covers the regular HTTP API only: the VNC console WebSocket (`/api/vms/<id>/vnc`) checks the API key but does not go through it, so a brute-force attempt sent over the WebSocket upgrade is not throttled by the app. Put the proxy-level `limit_req` (or equivalent) in front of that path too if that matters for your deployment.
 - Without a key (loopback only) mutating requests need `X-Requested-With: XMLHttpRequest` as CSRF protection; anyone with local access can still use the API.
-- `X-Forwarded-*` headers are ignored unless `LULZVM_TRUSTED_PROXIES` lists the sender.
+- `X-Forwarded-*` headers are ignored unless `LULZVM_TRUSTED_PROXIES` lists the sender. Trust is decided purely by the direct peer's IP address matching that list, there is no shared secret between lulzVM and the proxy; anyone who can reach lulzVM directly from a trusted IP (e.g. another process on the proxy host) can forge `X-Forwarded-For`/`X-Forwarded-Proto`. This is the same trust model used by nginx/Caddy's own `real_ip`/`trusted_proxies` settings and is fine as long as `LULZVM_TRUSTED_PROXIES` is kept narrow and the host isn't shared with untrusted processes.
 - The systemd unit applies `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp` and `NoNewPrivileges`; it cannot drop root, use `PrivateDevices`, or forbid writable-executable memory (TCG), because QEMU and LXC need them. LXC under this sandbox is untested.
 - Single node, single process: no clustering, live migration or HA. Task history and events are kept in memory and files, not a database.
 - Interactive API docs are disabled unless `LULZVM_ENABLE_DOCS=1`.

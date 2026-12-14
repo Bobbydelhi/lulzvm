@@ -11,8 +11,13 @@ GiB = 1024**3
 
 
 class ContainerService:
-    def __init__(self, repo: TomlRepo, runtime, tasks: TaskManager, other_ids):
+    def __init__(self, repo: TomlRepo, runtime, tasks: TaskManager, other_ids, bridge_exists):
         self.repo, self.runtime, self.tasks, self.other_ids = repo, runtime, tasks, other_ids
+        self.bridge_exists = bridge_exists
+
+    def _require_bridge(self, name: str) -> None:
+        if not self.bridge_exists(name):
+            raise BadRequest(f"Bridge '{name}' does not exist: create it under Network and apply it first")
 
     def _get(self, ctid: int) -> Container:
         ct = self.repo.get(ctid)
@@ -52,6 +57,7 @@ class ContainerService:
             raise BadRequest(f"Unknown template '{req.template}'; see /api/containers/templates")
         if req.ctid in self.repo.ids() | self.other_ids():
             raise Conflict(f"ID {req.ctid} is already in use by another guest")
+        self._require_bridge(req.bridge)
         ct = Container(**req.model_dump(), created=datetime.now(UTC).isoformat())
 
         async def op(log):
@@ -66,6 +72,8 @@ class ContainerService:
         if await self._state(ctid) != "stopped":
             raise Conflict(f"Container {ctid} must be stopped for this change")
         changes = {k: v for k, v in req.model_dump(exclude_unset=True).items() if v is not None}
+        if "bridge" in changes:
+            self._require_bridge(changes["bridge"])
 
         async def op(log):
             for key, value in changes.items():
