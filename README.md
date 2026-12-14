@@ -11,7 +11,7 @@ Web console for QEMU/KVM virtual machines and LXC containers on a single Linux h
 
 ## Screenshots
 
-The interface follows your system theme and has a manual light/dark switch. Shown below in light and dark.
+The interface follows your system theme and has a manual light/dark switch. These images switch with your GitHub theme.
 
 | | |
 |---|---|
