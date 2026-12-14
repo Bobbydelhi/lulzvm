@@ -63,7 +63,8 @@ class TaskManager:
         atomic_write(self._index, "".join(json.dumps(t) + "\n" for t in self._tasks.values()).encode())
 
     def _log_path(self, upid: str) -> Path:
-        return self.dir / f"{upid}.log"
+        # ":" is part of the UPID format but Windows rejects it in filenames.
+        return self.dir / f"{upid.replace(':', '_')}.log"
 
     def _write_log(self, upid: str, line: str) -> None:
         with self._log_path(upid).open("a") as f:
